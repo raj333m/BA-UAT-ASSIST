@@ -38,7 +38,7 @@ export default function Home(s: Shared) {
   // Browsers only let a site speak after the visitor touches the page. On that first touch, Aanya
   // starts again from her namaste so the visitor hears her greeting, thank-you and story in order.
   useEffect(() => {
-    const first = (e: Event) => { const el = e.target as HTMLElement; if (el.closest('.sheet, .aa-ask, .acbox, .aa-voice')) return; setSecurity(false); setBeat(0); };
+    const first = (e: Event) => { const el = e.target as HTMLElement; if (el.closest('.sheet, .aanya, .acbox')) return; setSecurity(false); setBeat(0); };
     window.addEventListener('pointerdown', first, { once: true, capture: true }); return () => window.removeEventListener('pointerdown', first, { capture: true });
   }, []);
   const set = (k: string, v: string) => setF((x) => ({ ...x, [k]: v }));
@@ -106,7 +106,7 @@ export default function Home(s: Shared) {
         {[['📝', 'Test cases drafted from your HLD'], ['🔍', 'BAU vs post-change compared'], ['📊', 'Summary dashboard'], ['🧾', 'Detailed A − B, B − A and why']].map(([i, t]) => <div key={t} className="kpi"><b>{i}</b><span>{t}</span></div>)}
       </section>
       <div className="rise" style={{ display: 'flex', justifyContent: 'center', padding: '6px 0 4px' }}>
-        <button type="button" className="card acbox" onClick={() => setSecurity(true)} style={{ textAlign: 'left', maxWidth: 620, width: '100%', margin: '0 auto', cursor: 'pointer' }}><i className="acl" aria-hidden="true" /><i className="acr" aria-hidden="true" />
+        <button type="button" className="card acbox" onClick={() => setSecurity(true)} style={{ textAlign: 'left', maxWidth: 620, width: '100%', margin: '0 auto', cursor: 'pointer' }}><span className="tide" aria-hidden="true"><i /><i /></span>
             <div className="row" style={{ gap: 10, marginBottom: 8 }}><span style={{ width: 34, height: 34, borderRadius: 12, background: '#DCFCE7', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}><span className="lockjig">🔒</span></span><b style={{ fontSize: 16 }}>Worried about data security? Don&apos;t be.</b></div>
             <div style={{ display: 'grid', gap: 5, fontSize: 14, color: '#334155' }}>
               <span>✓ Your files and results are never stored, by the app or the AI.</span>
