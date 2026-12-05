@@ -3,7 +3,7 @@ import type { CompareResult } from '@/lib/engine/types';
 
 const fmt = (n: number) => n.toLocaleString('en-IN');
 const money = (n: number) => n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const diff = (a: number, b: number, m = false) => { const d = b - a; return (d > 0 ? '+' : d < 0 ? '−' : '') + (m ? money(Math.abs(d)) : fmt(Math.abs(d))); };
+const diff = (a: number, b: number, m = false) => { const d = m ? Math.round((b - a) * 100) / 100 : b - a; if (d === 0) return '0'; return (d > 0 ? '+' : d < 0 ? '−' : '') + (m ? money(Math.abs(d)) : fmt(Math.abs(d))); };
 
 /** Volume reconciliation rows, shared by the screen and every export. */
 export function volumeRows(r: CompareResult): [string, string, string, string][] {
