@@ -14,18 +14,18 @@ export const draftReady = () => !off() && gateway();
 
 export const MODEL_DRAFT = process.env.AI_MODEL_DRAFT || 'anthropic/claude-sonnet-5';
 export const MODEL_CHAT = process.env.AI_MODEL_CHAT || 'anthropic/claude-haiku-5.5';
-const GEMINI = (process.env.AI_MODEL_GEMINI || 'gemini-2.5-flash,gemini-flash-latest,gemini-2.0-flash').split(',').map((s) => s.trim()).filter(Boolean);
+const GEMINI = (process.env.AI_MODEL_GEMINI || 'gemini-3.5-flash-lite,gemini-flash-lite-latest,gemini-flash-latest').split(',').map((s) => s.trim()).filter(Boolean);
 
 export async function ask(model: string, system: string, prompt: string, maxOutputTokens = 4000) {
   const r = await generateText({ model, system, prompt, maxOutputTokens, temperature: 0.2 });
   return r.text;
 }
 /** Ask Gemini, trying the next model name if Google has retired one. */
-export async function askGemini(system: string, prompt: string, maxOutputTokens = 1000) {
+export async function askGemini(system: string, prompt: string, maxOutputTokens = 1500) {
   let last: unknown;
   for (const m of GEMINI) {
-    try { const r = await generateText({ model: google(m), system, prompt, maxOutputTokens, temperature: 0.3, providerOptions: { google: { thinkingConfig: { thinkingBudget: 0 } } } }); if (r.text) return r.text; }
-    catch (e) { last = e; if (!/not found|404|not supported|unknown model/i.test(String((e as Error)?.message))) break; }
+    try { const r = await generateText({ model: google(m), system, prompt, maxOutputTokens, temperature: 0.3 }); if (r.text) return r.text; }
+    catch (e) { last = e; if (!/not found|404|not supported|unknown model|no longer available|deprecated/i.test(String((e as Error)?.message))) break; }
   }
   throw last instanceof Error ? last : new Error('Gemini did not answer.');
 }
