@@ -23,7 +23,7 @@ export default function Aanya({ page, message, next, ask, sugg = [], acts = [], 
   const actsRef = useRef(acts); actsRef.current = acts; const ctxRef = useRef(context); ctxRef.current = context;
   const quietRef = useRef(quiet); quietRef.current = quiet; const voiceRef = useRef(voice); voiceRef.current = voice;
 
-  useEffect(() => { setQuiet(ls('bauat.quiet', '0') === '1'); setVoice(ls('bauat.voice', '1') === '1'); fetch('/api/ai/chat').then((r) => r.json()).then((j) => setAi(!!j.ai)).catch(() => {}); const t = setTimeout(() => setHello(false), 3800); return () => clearTimeout(t); }, []);
+  useEffect(() => { setQuiet(ls('bauat.quiet', '0') === '1'); setVoice(ls('bauat.voice', '1') === '1'); fetch('/api/ai/chat').then((r) => r.json()).then((j) => setAi(!!j.ai)).catch(() => {}); const t = setTimeout(() => setHello(false), 6000); return () => clearTimeout(t); }, []);
   const pending = !!ask && !answered && !reply;
   const shown = reply || message + (pending ? ' ' + ask!.q : '');
   replyRef.current = reply;

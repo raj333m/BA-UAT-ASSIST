@@ -8,7 +8,7 @@ import { fillFrom, norm, useDictation } from '@/lib/client/voice';
 const greetWord = () => { let h = 12; try { h = +new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hour12: false, timeZone: 'Asia/Kolkata' }).format(new Date()); } catch {} return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; };
 // Aanya's welcome: greet and thank, the problem, then the solution. Each line waits until she has finished the previous one.
 const STORY = [
-  { line: 'Welcome to BA Tester Assist 🙏', scene: 0, say: () => `${greetWord()}! Namaste, I am Aanya. Thank you for visiting BA Tester Assist.`, pose: 'namaste' as const },
+  { line: 'Welcome to BA Tester Assist', scene: 0, say: () => `${greetWord()}! Namaste, I am Aanya. Thank you for visiting BA Tester Assist.`, pose: 'namaste' as const },
   { line: 'Still busy writing UAT test cases?', scene: 0, say: () => 'Let me ask you something. How many hours do you spend writing test cases from a design document?' },
   { line: 'Comparing BAU vs post-change by hand?', scene: 1, say: () => 'And then comparing the BAU file with the post-change file, row by row?' },
   { line: 'Building dashboards at midnight? 😩', scene: 2, say: () => 'And building the dashboards and the detailed analysis for sign-off?' },
