@@ -22,20 +22,44 @@ export function listenOnce(onText: (t: string, final: boolean) => void): Promise
   });
 }
 
+// Aanya always speaks in a female voice. A male voice is never used: if the browser has no
+// female voice, she stays text-only rather than switch.
+const FEMALE = /heera|neerja|swara|veena|kalpana|zira|aria|jenny|sonia|libby|hazel|susan|catherine|natasha|clara|emma|ava|samantha|karen|moira|tessa|fiona|serena|victoria|allison|female|woman|kajal|aditi|raveena|lekha|google uk english female|google hindi|google हिन्दी/i;
+const MALE = /\b(ravi|prabhat|david|mark|guy|george|ryan|james|daniel|rishi|alex|fred|thomas|oliver|arthur|aaron|christopher|eric|roger|steffan|william|liam|male|man)\b/i;
 let voices: SpeechSynthesisVoice[] = [];
+let ready: Promise<void> | null = null;
+function loadVoices(): Promise<void> {
+  if (voices.length) return Promise.resolve();
+  if (!ready) ready = new Promise((res) => {
+    const s = window.speechSynthesis; const got = () => { voices = s.getVoices(); if (voices.length) res(); };
+    got(); if (voices.length) return;
+    s.addEventListener?.('voiceschanged', got); setTimeout(() => { voices = s.getVoices(); res(); }, 2000);
+  });
+  return ready;
+}
+export function femaleVoice(): SpeechSynthesisVoice | null {
+  const ok = voices.filter((v) => FEMALE.test(v.name) && !MALE.test(v.name));
+  const by = (re: RegExp) => ok.find((v) => re.test(v.lang));
+  return by(/en-IN/i) || by(/en-GB/i) || by(/en-(US|AU|IE|CA)/i) || by(/^en/i) || null;
+}
+let token = 0;
 export function speak(text: string, onEnd?: () => void) {
   if (typeof window === 'undefined' || !window.speechSynthesis) { onEnd?.(); return; }
-  try {
-    window.speechSynthesis.cancel();
-    if (!voices.length) voices = window.speechSynthesis.getVoices();
-    const u = new SpeechSynthesisUtterance(text.replace(/[•·]/g, ',').replace(/A − B/g, 'A minus B').replace(/B − A/g, 'B minus A').replace(/TC-0?(\d+)/g, 'T C $1'));
-    const v = voices.find((x) => /en-IN/i.test(x.lang) && /female|heera|neerja|swara|google/i.test(x.name)) || voices.find((x) => /en-IN/i.test(x.lang)) || voices.find((x) => /en-GB/i.test(x.lang));
-    if (v) u.voice = v; u.lang = v?.lang || 'en-IN'; u.rate = 1.02; u.pitch = 1.05;
-    u.onend = () => onEnd?.(); u.onerror = () => onEnd?.();
-    window.speechSynthesis.speak(u);
-  } catch { onEnd?.(); }
+  const mine = ++token;
+  try { window.speechSynthesis.cancel(); } catch {}
+  loadVoices().then(() => {
+    if (mine !== token) return; // a newer line has started
+    try {
+      const v = femaleVoice();
+      if (!v) { onEnd?.(); return; } // no female voice on this device: text only
+      const u = new SpeechSynthesisUtterance(text.replace(/[•·]/g, ',').replace(/A − B/g, 'A minus B').replace(/B − A/g, 'B minus A').replace(/TC-0?(\d+)/g, 'T C $1'));
+      u.voice = v; u.lang = v.lang; u.rate = 1.02; u.pitch = 1.08;
+      u.onend = () => onEnd?.(); u.onerror = () => onEnd?.();
+      window.speechSynthesis.speak(u);
+    } catch { onEnd?.(); }
+  });
 }
-export function hush() { try { window.speechSynthesis?.cancel(); } catch {} }
+export function hush() { token++; try { window.speechSynthesis?.cancel(); } catch {} }
 
 const U: Record<string, number> = { zero: 0, oh: 0, o: 0, one: 1, two: 2, to: 2, too: 2, three: 3, four: 4, for: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20, thirty: 30, forty: 40, fifty: 50 };
 /** "nine eight double seven" → "9877"; "twelve" → "12". */
