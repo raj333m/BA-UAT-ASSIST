@@ -1,2 +1,2 @@
-import App from '@/components/App';
-export default function Page() { return <App />; }
+import ClientApp from '@/components/ClientApp';
+export default function Page() { return <ClientApp />; }

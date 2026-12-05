@@ -6,13 +6,14 @@ import { hush, listenOnce, speak, SpeechRec, stopListening } from '@/lib/client/
 
 export type Act = { id: string; label: string; w: string[]; say: string | ((t: string, raw: string) => string); run?: (t: string, raw: string) => void };
 export type Ask = { q: string; opts: { label: string; say: string; run?: () => void }[] } | null;
-type Props = { page: string; message: string; next?: string; ask?: Ask; sugg?: string[]; acts?: Act[]; context?: Record<string, unknown> };
+type Props = { page: string; message: string; next?: string; ask?: Ask; sugg?: string[]; acts?: Act[]; context?: Record<string, unknown>; pose?: 'namaste' | ''; onDone?: () => void };
 
 const greet = () => { let h = 12; try { h = +new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hour12: false, timeZone: 'Asia/Kolkata' }).format(new Date()); } catch {} return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; };
 const ls = (k: string, d: string) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
 const lsSet = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch {} };
 
-export default function Aanya({ page, message, next, ask, sugg = [], acts = [], context = {} }: Props) {
+export default function Aanya({ page, message, next, ask, sugg = [], acts = [], context = {}, pose = '', onDone }: Props) {
+  const doneRef = useRef(onDone); doneRef.current = onDone; const replyRef = useRef(''); const lineTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [quiet, setQuiet] = useState(false); const [voice, setVoice] = useState(true);
   const [reply, setReply] = useState(''); const [you, setYou] = useState('');
   const [listening, setListening] = useState(false); const [interim, setInterim] = useState(''); const [convo, setConvo] = useState(false);
@@ -25,13 +26,20 @@ export default function Aanya({ page, message, next, ask, sugg = [], acts = [], 
   useEffect(() => { setQuiet(ls('bauat.quiet', '0') === '1'); setVoice(ls('bauat.voice', '1') === '1'); fetch('/api/ai/chat').then((r) => r.json()).then((j) => setAi(!!j.ai)).catch(() => {}); const t = setTimeout(() => setHello(false), 3800); return () => clearTimeout(t); }, []);
   const pending = !!ask && !answered && !reply;
   const shown = reply || message + (pending ? ' ' + ask!.q : '');
+  replyRef.current = reply;
 
   const listenRef = useRef<() => void>(() => {});
+  // when a page line has been said (or read, if the voice is off), tell the page so it can move on
+  const finished = useCallback((text: string) => { if (!replyRef.current && shownRef.current === text) doneRef.current?.(); }, []);
   const say = useCallback((text: string) => {
+    clearTimeout(lineTimer.current);
     if (!text) return;
-    if (!voiceRef.current || quietRef.current || !interacted.current) { if (convoRef.current) setTimeout(() => listenRef.current(), Math.min(6000, 600 + text.length * 28)); return; }
-    speak(text, () => { if (convoRef.current && !quietRef.current) setTimeout(() => listenRef.current(), 350); });
-  }, []);
+    const readMs = Math.max(4200, 900 + text.length * 62);
+    if (!voiceRef.current || quietRef.current || !interacted.current) { lineTimer.current = setTimeout(() => finished(text), readMs); if (convoRef.current) setTimeout(() => listenRef.current(), Math.min(6000, 600 + text.length * 28)); return; }
+    let ended = false; const end = () => { if (ended) return; ended = true; clearTimeout(lineTimer.current); setTimeout(() => finished(text), 700); if (convoRef.current && !quietRef.current) setTimeout(() => listenRef.current(), 350); };
+    lineTimer.current = setTimeout(end, readMs + 6000); // safety net if the browser never reports the end
+    speak(text, end);
+  }, [finished]);
 
   // typing effect + speech whenever what she says changes
   useEffect(() => {
@@ -40,10 +48,10 @@ export default function Aanya({ page, message, next, ask, sugg = [], acts = [], 
   }, [shown, say]);
   useEffect(() => { if (Date.now() < hold.current) return; setReply(''); setAnswered(false); }, [message, ask?.q]);
   useEffect(() => {
-    const first = () => { if (interacted.current) return; interacted.current = true; if (voiceRef.current && !quietRef.current) speak(shownRef.current); };
+    const first = () => { if (interacted.current) return; interacted.current = true; if (voiceRef.current && !quietRef.current) sayRef.current(shownRef.current); };
     window.addEventListener('pointerdown', first, { once: true }); return () => window.removeEventListener('pointerdown', first);
   }, []);
-  const shownRef = useRef(shown); shownRef.current = shown;
+  const shownRef = useRef(shown); shownRef.current = shown; const sayRef = useRef(say); sayRef.current = say;
 
   const understand = useCallback((raw: string): { say: string; run?: () => void; keep?: boolean } | null => {
     const t = ' ' + raw.toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim() + ' ';
@@ -108,8 +116,8 @@ export default function Aanya({ page, message, next, ask, sugg = [], acts = [], 
     if (quiet) { setQuiet(false); lsSet('bauat.quiet', '0'); }
     empty.current = 0; convoRef.current = true; setConvo(true); hush(); listen();
   };
-  const toggleQuiet = () => { interacted.current = true; const q = !quiet; setQuiet(q); lsSet('bauat.quiet', q ? '1' : '0'); if (q) { hush(); stopListening(); convoRef.current = false; setConvo(false); } else speak(shown); };
-  const toggleVoice = () => { const v = !voice; setVoice(v); lsSet('bauat.voice', v ? '1' : '0'); if (!v) hush(); };
+  const toggleQuiet = () => { interacted.current = true; const q = !quiet; setQuiet(q); lsSet('bauat.quiet', q ? '1' : '0'); if (q) { hush(); stopListening(); convoRef.current = false; setConvo(false); } else sayRef.current(shown); };
+  const toggleVoice = () => { interacted.current = true; const v = !voice; setVoice(v); voiceRef.current = v; lsSet('bauat.voice', v ? '1' : '0'); if (!v) hush(); else sayRef.current(shownRef.current); };
   const chips = pending ? ask!.opts.map((o) => o.label) : sugg.slice(0, 3);
   const talkingNow = !quiet && typed.length < shown.length;
 
@@ -123,13 +131,13 @@ export default function Aanya({ page, message, next, ask, sugg = [], acts = [], 
         {!reply && !pending && next && !quiet && <span className="aa-next">{next}</span>}
       </div>
       <div className="aa-figure">
-        <button type="button" onClick={toggleQuiet} className={'aa-btn ' + (hello ? 'namaste' : 'idle') + (talkingNow ? ' talking' : '')} aria-label={quiet ? 'Resume Aanya' : 'Pause Aanya'} title={quiet ? 'Tap to resume' : 'Tap me to pause'} dangerouslySetInnerHTML={{ __html: AANYA_SVG }} />
+        <button type="button" onClick={toggleQuiet} className={'aa-btn ' + (hello || pose === 'namaste' ? 'namaste' : 'idle') + (talkingNow ? ' talking' : '')} aria-label={quiet ? 'Resume Aanya' : 'Pause Aanya'} title={quiet ? 'Tap to resume' : 'Tap me to pause'} dangerouslySetInnerHTML={{ __html: AANYA_SVG }} />
         <div className="aa-controls">
-          <div className="row" style={{ gap: 6, justifyContent: 'center' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
             <button type="button" className={'aa-talk' + (listening ? ' on' : '')} onClick={talk}><MicIcon size={14} />{listening ? 'Listening… tap to stop' : convo ? 'Hands-free on' : 'Tap to talk'}</button>
-            <button type="button" className="aa-voice" onClick={toggleVoice} aria-label={voice ? 'Mute voice' : 'Unmute voice'}>{voice ? '🔊' : '🔇'}</button>
+            <button type="button" className={'aa-voice' + (voice ? '' : ' off')} onClick={toggleVoice} aria-pressed={!voice} aria-label={voice ? 'Mute Aanya' : 'Unmute Aanya'}>{voice ? '🔊 Mute' : '🔇 Unmute'}</button>
           </div>
-          <span className="aa-hint">{quiet ? 'Tap me to resume' : 'Tap me to pause'}{ai ? ' · AI on' : ''}</span>
+          <span className="aa-hint">{quiet ? 'Tap me to resume' : voice ? 'Tap me to pause' : 'Voice is off · text only'}{ai ? ' · AI on' : ''}</span>
           {!quiet && chips.length > 0 && (<div className="aa-sugg"><span className="aa-head">{pending ? 'Say or tap your answer' : 'Try saying'}</span>{chips.map((c) => <button key={c} type="button" onClick={() => hear(c)}>“{c}”</button>)}</div>)}
         </div>
       </div>
@@ -145,15 +153,15 @@ const CSS = `
 .aa-hear{display:flex;align-items:center;gap:6px;font-size:12.5px;font-style:italic;color:var(--deep)}
 .aa-wave{display:inline-block;width:3px;height:10px;border-radius:2px;background:var(--accent);animation:wave .7s ease-in-out infinite}
 .aa-dots{animation:blink 1s step-end infinite}
-.aa-figure{width:130px;display:flex;flex-direction:column;align-items:center;gap:8px}
+.aa-figure{width:130px;align-items:center;display:flex;flex-direction:column;align-items:center;gap:8px}
 .aa-btn{border:0;padding:0;background:transparent}
 .aa-controls{display:flex;flex-direction:column;align-items:center;gap:6px;width:210px;margin-right:0}
 .aa-talk{display:inline-flex;align-items:center;gap:6px;border:0;border-radius:999px;background:var(--accent);color:#fff;font-weight:800;font-size:13px;padding:8px 12px;white-space:nowrap}
 .aa-talk.on{background:var(--ink);animation:halo 1.6s ease-in-out infinite}
-.aa-voice{border:0;background:#fff;border-radius:999px;width:32px;height:32px;box-shadow:0 4px 12px rgba(0,0,0,.08)}
+.aa-voice{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:999px;padding:7px 11px;font-size:12.5px;font-weight:800;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,.08)}.aa-voice.off{background:var(--ink);color:#fff;border-color:var(--ink)}
 .aa-hint{font-size:11.5px;font-weight:600;color:var(--muted);background:rgba(255,255,255,.8);border-radius:999px;padding:3px 8px}
 .aa-sugg{display:flex;flex-direction:column;align-items:center;gap:5px;width:210px}
 .aa-head{font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--brown)}
 .aa-sugg button{max-width:210px;border:1px solid var(--line);background:#fff;color:var(--brown);border-radius:999px;padding:5px 11px;font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-@media (max-width:1099px){.aanya{top:auto;bottom:12px;right:12px;left:12px;width:auto;align-items:flex-end}.aa-bubble{margin:0;max-height:140px}.aa-figure{width:110px}.aa-btn svg{width:70px;height:134px}.aa-sugg,.aa-hint{display:none}.aa-controls{width:110px}}
+@media (max-width:1099px){.aanya{top:auto;bottom:12px;right:12px;left:12px;width:auto;align-items:flex-end}.aa-bubble{margin:0;max-height:140px}.aa-figure{width:110px}.aa-btn svg{width:70px;height:134px}.aa-sugg,.aa-hint{display:none}.aa-controls{width:110px;transform:none}}
 `;

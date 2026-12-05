@@ -5,20 +5,28 @@ import { SCENES, SCENE_CSS } from '../art/scenes';
 import { VoiceInput } from '../Mic';
 import { fillFrom, norm, useDictation } from '@/lib/client/voice';
 
-const LINES = ['Still busy writing UAT test cases?', 'Comparing BAU vs post-change by hand?', 'Building dashboards at midnight? 😩', 'Not anymore. Aanya does it in minutes.'];
-const NARR = [
-  'Hi! I am Aanya. Writing test cases from a design document takes hours.',
-  'Comparing the BAU file with the post-change file, row by row, takes even longer.',
-  'Then come the dashboards and the detailed analysis for sign-off.',
-  'Not anymore. Give me the HLD and the two files. I draft the test cases, compare and explain everything, in about 10 minutes.',
+const greetWord = () => { let h = 12; try { h = +new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hour12: false, timeZone: 'Asia/Kolkata' }).format(new Date()); } catch {} return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; };
+// Aanya's welcome: greet and thank, the problem, then the solution. Each line waits until she has finished the previous one.
+const STORY = [
+  { line: 'Welcome to BA Tester Assist 🙏', scene: 0, say: () => `${greetWord()}! Namaste, I am Aanya. Thank you for visiting BA Tester Assist.`, pose: 'namaste' as const },
+  { line: 'Still busy writing UAT test cases?', scene: 0, say: () => 'Let me ask you something. How many hours do you spend writing test cases from a design document?' },
+  { line: 'Comparing BAU vs post-change by hand?', scene: 1, say: () => 'And then comparing the BAU file with the post-change file, row by row?' },
+  { line: 'Building dashboards at midnight? 😩', scene: 2, say: () => 'And building the dashboards and the detailed analysis for sign-off?' },
+  { line: 'Not anymore. Aanya does it in minutes.', scene: 3, say: () => 'Not anymore. Give me your High-Level Design and the two files. I draft the test cases, compare every record and explain every difference, in about 10 minutes.' },
+  { line: 'Not anymore. Aanya does it in minutes.', scene: 3, say: () => 'And your files are never stored. Tap Register free, or just say register me, and let us test your first change together.' },
 ];
+const SECURITY = 'Your data is safe with me. Your files are read only inside your own browser. They are never sent to our servers, never saved, and never used to train any AI. You download the results yourself. We keep only your registration details and feedback.';
 const CODES = [['+91', '🇮🇳'], ['+44', '🇬🇧'], ['+1', '🇺🇸'], ['+971', '🇦🇪'], ['+65', '🇸🇬'], ['+61', '🇦🇺']];
 type F = Record<string, string>;
 
 function Jumble({ text, k }: { text: string; k: number }) {
-  const parts = useMemo(() => text.split('').map((c, i) => ({ c, dx: ((i * 37 + k * 11) % 120) - 60, dy: ((i * 53 + k * 7) % 80) - 40, r: ((i * 29) % 60) - 30, d: (i * 0.018).toFixed(3) })), [text, k]);
+  // letters fly in one by one, but each word stays whole so a line never breaks inside a word
+  const words = useMemo(() => { let i = 0; return text.split(' ').map((w) => Array.from(w).map((c) => { const n = i++; return { c, dx: ((n * 37 + k * 11) % 120) - 60, dy: ((n * 53 + k * 7) % 80) - 40, r: ((n * 29) % 60) - 30, d: (n * 0.018).toFixed(3) }; })); }, [text, k]);
   return (<h1 className="display" aria-label={text} style={{ fontSize: 'clamp(30px,4.4vw,52px)', fontWeight: 700, lineHeight: 1.12, minHeight: '1.2em' }}>
-    {parts.map((p, i) => <span key={k + '-' + i} aria-hidden="true" className="jl" style={{ ['--dx' as string]: p.dx + 'px', ['--dy' as string]: p.dy + 'px', ['--r' as string]: p.r + 'deg', animationDelay: p.d + 's', whiteSpace: 'pre' }}>{p.c}</span>)}
+    {words.map((w, wi) => (<span key={k + '-w' + wi} aria-hidden="true" style={{ display: 'inline-block', whiteSpace: 'nowrap' }}>
+      {w.map((p, i) => <span key={i} className="jl" style={{ ['--dx' as string]: p.dx + 'px', ['--dy' as string]: p.dy + 'px', ['--r' as string]: p.r + 'deg', animationDelay: p.d + 's' }}>{p.c}</span>)}
+      {wi < words.length - 1 && <span style={{ display: 'inline-block', width: '0.28em' }} />}
+    </span>))}
   </h1>);
 }
 
@@ -26,7 +34,7 @@ export default function Home(s: Shared) {
   const [beat, setBeat] = useState(0); const [sheet, setSheet] = useState<'' | 'reg' | 'in'>(''); const [f, setF] = useState<F>({ cc: '+91' });
   const [agree, setAgree] = useState(false); const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
   const dict = useDictation();
-  useEffect(() => { const t0 = Date.now(); const id = setInterval(() => setBeat(Math.floor((Date.now() - t0) / 5400) % 4), 300); return () => clearInterval(id); }, []);
+  const st = STORY[beat]; const [security, setSecurity] = useState(false);
   const set = (k: string, v: string) => setF((x) => ({ ...x, [k]: v }));
   const mic = (k: string, kind: string) => dict.start(k, (t) => set(k, norm(kind, t)));
   const need = (list: [string, string][]) => list.filter(([k]) => !f[k]).map(([, l]) => l);
@@ -69,33 +77,32 @@ export default function Home(s: Shared) {
     ];
     s.guide(sheet === 'reg' ? { message: 'No typing needed. Just tell me your details. For example: my name is Priya Sharma, my email is priya at gmail dot com, my WhatsApp is 98765 43210, PIN 4321.', next: 'Or tap the mic inside any field. Then say I agree, and register me.', sugg: ['my name is Priya Sharma', 'my email is priya at gmail dot com', 'I agree, register me'], acts }
       : sheet === 'in' ? { message: 'Welcome back! Tell me your WhatsApp number and PIN, then say sign me in.', next: 'Or tap the mic inside a field.', sugg: ['my WhatsApp is 98765 43210', 'my PIN is 4321', 'sign me in'], acts }
-      : { message: NARR[beat], next: beat === 3 ? 'Tap Register free, or just say register me.' : '', sugg: ['register me', 'sign in', 'is my data safe?'], acts });
+      : security ? { message: SECURITY, next: 'Ready? Tap Register free, or just say register me.', sugg: ['register me', 'sign in', 'what does the app do?'], acts, context: { topic: 'data security' } }
+      : { message: st.say(), pose: st.pose || '', next: beat >= 4 ? 'Tap Register free, or just say register me.' : '', sugg: ['register me', 'sign in', 'is my data safe?'], acts, onDone: () => setBeat((b) => Math.min(STORY.length - 1, b + 1)) });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sheet, beat, f, agree]);
+  }, [sheet, beat, f, agree, security]);
 
   return (
     <>
       <style>{SCENE_CSS}</style>
       <section className="rise" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', gap: 14, paddingTop: 10 }}>
-        <Jumble text={LINES[beat]} k={beat} />
+        <Jumble text={st.line} k={Math.min(beat, 4)} />
         <p className="sub" style={{ fontSize: 17, margin: 0 }}>HLD in. Test cases, summary and detailed analysis out. <b>In about 10 minutes.</b></p>
         <div className="row" style={{ justifyContent: 'center' }}>
           <button className="btn" onClick={() => { setSheet('reg'); setErr(''); }}>Register free</button>
           <button className="btn ghost" onClick={() => { setSheet('in'); setErr(''); }}>Sign in</button>
         </div>
-        <span className="pill good">● Free while in preview</span>
-        <button type="button" className="card floatcard" onClick={() => (window as any).__aanyaHear?.('Is my data safe?')} style={{ textAlign: 'left', maxWidth: 560, width: '100%', border: '2px solid #BBF7D0', cursor: 'pointer', padding: '14px 18px' }}>
+        <button type="button" className="card floatcard" onClick={() => setSecurity(true)} style={{ textAlign: 'left', maxWidth: 560, width: '100%', border: '2px solid #BBF7D0', cursor: 'pointer', padding: '14px 18px' }}>
           <div className="row" style={{ gap: 10, marginBottom: 8 }}><span style={{ width: 34, height: 34, borderRadius: 12, background: '#DCFCE7', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}><span className="lockjig">🔒</span></span><b style={{ fontSize: 16 }}>Worried about data security? Don&apos;t be.</b></div>
           <div style={{ display: 'grid', gap: 5, fontSize: 14, color: '#334155' }}>
             <span>✓ Your files and results are never stored, by the app or the AI.</span>
             <span>✓ You get the analysis, summary and detailed, to download as CSV, Excel, PDF or Word.</span>
             <span>✓ Only your registration details and feedback are kept. Nothing else.</span>
-            <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--good)' }}>Tap to hear Aanya explain 🔊</span>
           </div>
         </button>
       </section>
       <section className="card rise" aria-label="What Aanya does" style={{ padding: 0, overflow: 'hidden', position: 'relative', height: 330 }}>
-        {SCENES.map((svg, i) => <div key={i} style={{ position: 'absolute', inset: 0, opacity: beat === i ? 1 : 0, transition: 'opacity .6s' }} dangerouslySetInnerHTML={{ __html: svg }} />)}
+        {SCENES.map((svg, i) => <div key={i} style={{ position: 'absolute', inset: 0, opacity: st.scene === i ? 1 : 0, transition: 'opacity .6s' }} dangerouslySetInnerHTML={{ __html: svg }} />)}
       </section>
       <section className="kpis rise">
         {[['📝', 'Test cases drafted from your HLD'], ['🔍', 'BAU vs post-change compared'], ['📊', 'Summary dashboard'], ['🧾', 'Detailed A − B, B − A and why']].map(([i, t]) => <div key={t} className="kpi"><b>{i}</b><span>{t}</span></div>)}

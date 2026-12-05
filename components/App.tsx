@@ -13,7 +13,7 @@ import type { CompareResult, FileReport, TestCase } from '@/lib/engine/types';
 export type User = { name: string; email: string; cc: string; phone: string };
 export type Step = 'home' | 'hld' | 'tests' | 'data' | 'summary' | 'details' | 'feedback';
 export type Draft = { cr: string; title: string; vars: string[]; tests: TestCase[]; source: 'ai' | 'library' | 'manual'; layout: 'uat15' | 'reg2007' };
-export type Guide = { message: string; next?: string; ask?: Ask; sugg?: string[]; acts?: Act[]; context?: Record<string, unknown> };
+export type Guide = { message: string; next?: string; ask?: Ask; sugg?: string[]; acts?: Act[]; context?: Record<string, unknown>; pose?: 'namaste' | ''; onDone?: () => void };
 export type Shared = {
   user: User | null; setUser: (u: User | null) => void; go: (s: Step) => void; step: Step;
   hld: { name: string; text: string } | null; setHld: (h: { name: string; text: string } | null) => void;
@@ -76,7 +76,7 @@ export default function App() {
         </div>
       </header>
       <main className="page" key={cur}><Screen {...shared} /></main>
-      <Aanya page={cur} message={g.message} next={g.next} ask={g.ask} sugg={g.sugg} acts={[...(g.acts || []), ...common]} context={g.context} />
+      <Aanya page={cur} message={g.message} next={g.next} ask={g.ask} sugg={g.sugg} acts={[...(g.acts || []), ...common]} context={g.context} pose={g.pose} onDone={g.onDone} />
       {toastT && <div className="toast" role="status">{toastT}</div>}
     </div>
   );
