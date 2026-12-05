@@ -4,6 +4,7 @@ import type { Shared } from '../App';
 import { checkFile, compareFiles } from '@/lib/client/runner';
 import { layoutById, UAT15 } from '@/lib/engine/layout';
 import type { FileReport } from '@/lib/engine/types';
+import { sampleFile } from '@/lib/samples';
 
 const fmt = (n: number) => n.toLocaleString('en-IN');
 const FORMATS = { uat15: 'Excel or CSV with the 15 columns of your UAT table: CIN, ACCOUNT_NO, REPO_DT, BRAND, PRODUCT, ACCT_OPEN_DT, DT_ACCT_CLO, CURR_BAL, ACCT_STAT, IND_SETGS, REPMT_PRD, MTHLY_PYMT, FLAG_SETGS, ORIG_DFLT_BAL and DFLT_STS_F_ST, one row per account. Column order does not matter. Dates can be YYYY-MM-DD, DD/MM/YYYY or real Excel dates; blank means no date. For files above 1 lakh rows, CSV is fastest.', reg2007: 'Excel or CSV. All 19 columns of the Regulatory 2007 layout, a HEADER row with the file date, a TRAILER row with the record count, dates as DDMMCCYY, one row per account.' } as const;
@@ -33,6 +34,17 @@ export default function DataStep(s: Shared) {
       setProg((x) => ({ ...x, [slot]: null })); s.setReports({ ...repRef.current, [slot]: r });
     } catch (e) { setProg((x) => ({ ...x, [slot]: null })); setErr((e as Error).message); }
   };
+  // A sample HLD brings its own pre-change and post-change files: attach them automatically.
+  const isSample = !!s.sample && s.sample === s.draft?.cr;
+  const [loadingSample, setLoadingSample] = useState(false);
+  const attachSample = async () => {
+    if (!s.sample) return; setLoadingSample(true);
+    try { const a = await sampleFile(s.sample, 'a'); await pick('a', a); const b = await sampleFile(s.sample, 'b'); await pick('b', b); }
+    catch { setErr('Could not load the sample files. Please try again, or add your own.'); }
+    setLoadingSample(false);
+  };
+  const auto = useRef(false);
+  useEffect(() => { if (isSample && !auto.current && !s.files.a && !s.files.b) { auto.current = true; attachSample(); } }, [isSample]); // eslint-disable-line react-hooks/exhaustive-deps
   const run = async () => {
     if (!both || !s.files.a || !s.files.b || !s.draft) return;
     setRunning(true); setErr('');
@@ -87,6 +99,7 @@ export default function DataStep(s: Shared) {
     <>
       <div className="rise"><span className="eyebrow">Step 3 of 6 · {s.draft?.cr || 'Your change'}</span><h1 className="h1">Add your BAU and post-change files</h1>
         <span className="pill good" style={{ marginTop: 8 }}>🔒 Never stored. Files are read in your browser for the analysis, then discarded.</span></div>
+      {isSample && <div className="card rise row sample-note"><span>📎 Sample <b>{s.sample}</b>: {loadingSample ? 'attaching its pre-change and post-change files…' : 'its own pre-change and post-change files are attached. You can replace either with your own.'}</span>{!loadingSample && (s.files.a?.name !== `${s.sample}_BAU.csv` || s.files.b?.name !== `${s.sample}_post_change.csv`) && <button className="btn sm ghost" onClick={attachSample}>Re-attach sample files</button>}</div>}
       <div className="grid2 rise">{box('a', 'Pre-change · BAU (A)', 'BAU file')}{box('b', 'Post-change (B)', 'post-change file')}</div>
       <div className="card rise" style={{ display: 'grid', gap: 8 }}>
         <b>What Aanya needs</b><span className="note">{FORMAT}</span>

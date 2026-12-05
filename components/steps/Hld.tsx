@@ -5,6 +5,8 @@ import { hldSummary, hldText } from '@/lib/client/hld';
 import { findLibrary } from '@/lib/library';
 
 const STEPS = ['Reading the document', 'Finding the change and impacted fields', 'Matching business rules to the specification', 'Drafting executable test cases'];
+import { SAMPLES, sampleFile, sampleUrl } from '@/lib/samples';
+
 export default function Hld(s: Shared) {
   const [phase, setPhase] = useState<'idle' | 'reading' | 'done' | 'error'>(s.draft ? 'done' : 'idle');
   const [at, setAt] = useState(0); const [err, setErr] = useState(''); const [over, setOver] = useState(false);
@@ -44,12 +46,31 @@ export default function Hld(s: Shared) {
   return (
     <>
       <div className="rise"><span className="eyebrow">Step 1 of 6</span><h1 className="h1">Upload your High-Level Design</h1><p className="sub">Aanya reads it in your browser and drafts the test cases. 🔒 Never stored.</p></div>
-      <div className={'drop rise' + (over ? ' over' : '')} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); const f = e.dataTransfer.files[0]; if (f) read(f); }}>
+      <div className={'drop rise' + (over ? ' over' : '')} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); const f = e.dataTransfer.files[0]; if (f) { s.setSample(null); read(f); } }}>
         <div style={{ fontSize: 40 }}>📄</div>
         <b style={{ fontSize: 18 }}>Drop the HLD here</b><span className="note">Word (.docx), PDF or text</span>
         <button className="btn" onClick={() => input.current?.click()} disabled={phase === 'reading'}>Choose file</button>
-        <input ref={input} type="file" accept=".docx,.pdf,.txt,.md" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) read(f); e.target.value = ''; }} />
+        <input ref={input} type="file" accept=".docx,.pdf,.txt,.md" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) { s.setSample(null); read(f); } e.target.value = ''; }} />
       </div>
+      {phase !== 'reading' && (
+        <section className="card rise samples">
+          <div><b style={{ fontSize: 17 }}>No HLD to hand? Try a sample</b><div className="note">Built from the business change list in the bank's 15-column UAT table. Each sample comes with its own pre-change and post-change files, attached for you on step 3. Dummy data only.</div></div>
+          <div className="sample-grid">
+            {SAMPLES.map((x) => (
+              <div key={x.cr} className={'sample' + (s.sample === x.cr ? ' on' : '')}>
+                <span className="mono sample-cr">{x.cr}</span>
+                <b>{x.title}</b>
+                <span className="note">{x.what}</span>
+                <span className="sample-meta">{x.tests} test cases · {x.records} accounts</span>
+                <div className="row" style={{ gap: 8, marginTop: 'auto' }}>
+                  <button className="btn sm" onClick={async () => { try { s.setSample(x.cr); s.setFiles({ a: null, b: null }); s.setReports({ a: null, b: null }); await read(await sampleFile(x.cr, 'hld')); } catch { setPhase('error'); setErr('Could not load the sample. Please try again.'); } }}>{s.sample === x.cr ? '✓ Selected' : 'Use this HLD'}</button>
+                  <a className="chip" href={sampleUrl(x.cr, 'hld')} download>Download</a>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
       {phase === 'reading' && (<div className="card rise" style={{ display: 'grid', gap: 12 }}>
         <b>{s.hld?.name || 'Reading…'}</b>
         {STEPS.map((t, i) => <div key={t} className="row" style={{ gap: 10 }}><span className={'pill ' + (i < at ? 'good' : i === at ? 'soft' : 'grey')}>{i < at ? '✓' : i === at ? '…' : '·'}</span><span style={{ fontWeight: i === at ? 700 : 500 }}>{t}</span></div>)}

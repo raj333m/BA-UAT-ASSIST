@@ -19,6 +19,7 @@ export type Shared = {
   hld: { name: string; text: string } | null; setHld: (h: { name: string; text: string } | null) => void;
   draft: Draft | null; setDraft: (d: Draft | null) => void; finalised: boolean; setFinalised: (b: boolean) => void;
   files: { a: File | null; b: File | null }; setFiles: (f: { a: File | null; b: File | null }) => void;
+  sample: string | null; setSample: (s: string | null) => void;
   reports: { a: FileReport | null; b: FileReport | null }; setReports: (r: { a: FileReport | null; b: FileReport | null }) => void;
   result: CompareResult | null; setResult: (r: CompareResult | null) => void;
   guide: (g: Guide) => void; toast: (t: string) => void; theme: string; setTheme: (t: string) => void;
@@ -28,7 +29,7 @@ const ORDER: Step[] = ['home', 'hld', 'tests', 'data', 'summary', 'details', 'fe
 export default function App() {
   const [user, setUserS] = useState<User | null>(null); const [step, setStep] = useState<Step>('home');
   const [hld, setHld] = useState<{ name: string; text: string } | null>(null); const [draft, setDraft] = useState<Draft | null>(null);
-  const [finalised, setFinalised] = useState(false); const [files, setFiles] = useState<{ a: File | null; b: File | null }>({ a: null, b: null });
+  const [finalised, setFinalised] = useState(false); const [files, setFiles] = useState<{ a: File | null; b: File | null }>({ a: null, b: null }); const [sample, setSample] = useState<string | null>(null);
   const [reports, setReports] = useState<{ a: FileReport | null; b: FileReport | null }>({ a: null, b: null });
   const [result, setResult] = useState<CompareResult | null>(null); const [g, setG] = useState<Guide>({ message: '' });
   const [toastT, setToastT] = useState(''); const [theme, setThemeS] = useState('sunset');
@@ -40,13 +41,14 @@ export default function App() {
   }, []);
   useEffect(() => { document.documentElement.setAttribute('data-theme', theme); }, [theme]);
   const setTheme = (t: string) => { setThemeS(t); try { sessionStorage.setItem('bauat.theme', t); } catch {} };
-  const setUser = (u: User | null) => { setUserS(u); try { if (u) localStorage.setItem('bauat.user', JSON.stringify(u)); else localStorage.removeItem('bauat.user'); } catch {} };
+  const setUser = (u: User | null) => { setUserS(u); try { if (u) { localStorage.setItem('bauat.user', JSON.stringify(u)); localStorage.setItem('bauat.returning', '1'); } else localStorage.removeItem('bauat.user'); } catch {} };
   const toast = useCallback((t: string) => { setToastT(t); clearTimeout(tt.current); tt.current = setTimeout(() => setToastT(''), 3500); }, []);
   const unlocked = (s: Step) => { const i = ORDER.indexOf(s); if (i === 0) return true; if (!user) return false; if (i === 1) return true; if (i === 2) return !!draft; if (i === 3) return finalised; return !!result; };
   const go = useCallback((s: Step) => { setStep(s); window.scrollTo({ top: 0, behavior: 'smooth' }); }, []);
-  const logout = () => { setUser(null); setHld(null); setDraft(null); setFinalised(false); setFiles({ a: null, b: null }); setReports({ a: null, b: null }); setResult(null); go('home'); toast('Logged out. Nothing you loaded was kept.'); };
+  // Log out = a completely fresh start, like a new visitor. Only a 'has an account' marker stays, so home offers Sign in first.
+  const logout = () => { try { localStorage.removeItem('bauat.user'); localStorage.setItem('bauat.returning', '1'); sessionStorage.clear(); } catch {} window.location.replace('/'); };
 
-  const shared: Shared = { user, setUser, go, step, hld, setHld, draft, setDraft, finalised, setFinalised, files, setFiles, reports, setReports, result, setResult, guide: setG, toast, theme, setTheme };
+  const shared: Shared = { user, setUser, go, step, hld, setHld, draft, setDraft, finalised, setFinalised, files, setFiles, sample, setSample, reports, setReports, result, setResult, guide: setG, toast, theme, setTheme };
   const cur: Step = unlocked(step) ? step : 'home';
   const common: Act[] = useMemo(() => [
     { id: 'theme_green', label: 'Switch to the green theme', w: ['green theme', 'green mode', 'whatsapp theme', 'make it green', 'switch theme'], say: 'Green theme on.', run: () => setTheme('green') },

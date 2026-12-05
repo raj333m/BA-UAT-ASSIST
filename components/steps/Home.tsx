@@ -33,6 +33,7 @@ function Jumble({ text, k }: { text: string; k: number }) {
 export default function Home(s: Shared) {
   const [beat, setBeat] = useState(0); const [sheet, setSheet] = useState<'' | 'reg' | 'in'>(''); const [f, setF] = useState<F>({ cc: '+91' });
   const [vc, setVc] = useState<{ on: boolean; heard: string; tip: string }>({ on: false, heard: '', tip: '' });
+  const returning = useMemo(() => { try { return localStorage.getItem('bauat.returning') === '1'; } catch { return false; } }, []);
   const [agree, setAgree] = useState(false); const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
   const dict = useDictation();
   const st = STORY[beat]; const [security, setSecurity] = useState(false);
@@ -109,8 +110,13 @@ export default function Home(s: Shared) {
         <Jumble text={st.line} k={beat} />
         <p className="sub" style={{ fontSize: 17, margin: 0 }}>HLD in. Test cases, summary and detailed analysis out. <b>In about 10 minutes.</b></p>
         <div className="row" style={{ justifyContent: 'center' }}>
-          <button className="btn" onClick={() => { setSheet('reg'); setErr(''); }}>Register free</button>
-          <button className="btn ghost" onClick={() => { setSheet('in'); setErr(''); }}>Sign in</button>
+          {returning ? <>
+            <button className="btn" onClick={() => { setSheet('in'); setErr(''); }}>Sign in</button>
+            <button className="btn ghost" onClick={() => { setSheet('reg'); setErr(''); }}>Register free</button>
+          </> : <>
+            <button className="btn" onClick={() => { setSheet('reg'); setErr(''); }}>Register free</button>
+            <button className="btn ghost" onClick={() => { setSheet('in'); setErr(''); }}>Sign in</button>
+          </>}
         </div>
       </section>
       <section aria-label="What Aanya does" className="card rise scenebox" style={{ padding: 0, overflow: 'hidden', position: 'relative' }}>

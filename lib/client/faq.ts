@@ -22,8 +22,8 @@ const KB: Entry[] = [
   // HLD
   { k: ['hld', 'high level design', 'design document', 'what is hld', 'which document', 'upload hld', 'hld format'],
     a: 'The HLD is the High-Level Design for the change: what is changing, which fields are impacted and the business rules. Upload it as Word, PDF or text. I read the rules and turn each one into a test case with the field, when it applies and the accepted values.' },
-  { k: ['no hld', 'without hld', 'dont have hld', 'manual test case', 'write test cases myself'],
-    a: 'No HLD? No problem. On the test cases page you can add test cases yourself, by typing or by voice, or upload your own test cases from Excel or CSV.' },
+  { k: ['no hld', 'without hld', 'dont have hld', 'sample hld', 'sample', 'example hld', 'demo', 'manual test case', 'write test cases myself'],
+    a: 'No HLD? No problem. On step 1, pick one of the four sample HLDs. Each comes with its own pre-change and post-change files, which I attach for you on step 3. Or add your own test cases by typing, by voice, or from Excel or CSV.' },
 
   // Test cases
   { k: ['test case', 'test cases', 'tc', 'scenario', 'how test cases', 'draft test cases', 'edit test case', 'approve'],
