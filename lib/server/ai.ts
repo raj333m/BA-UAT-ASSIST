@@ -10,7 +10,8 @@ export const geminiReady = () => !!process.env.GOOGLE_GENERATIVE_AI_API_KEY && !
 // Aanya's chat can use Gemini or the gateway. Drafting test cases from an uploaded HLD never goes to Gemini's free tier,
 // because Google may use free-tier content to improve its products and the app promises files are never used to train AI.
 export const aiReady = () => !off() && (geminiReady() || gateway());
-export const draftReady = () => !off() && gateway();
+// Only when the gateway has been paid for (a key, or AI_DRAFT_GATEWAY=1 once a card is on the Vercel account).
+export const draftReady = () => !off() && !!(process.env.AI_GATEWAY_API_KEY || process.env.AI_DRAFT_GATEWAY === '1');
 
 export const MODEL_DRAFT = process.env.AI_MODEL_DRAFT || 'anthropic/claude-sonnet-5';
 export const MODEL_CHAT = process.env.AI_MODEL_CHAT || 'anthropic/claude-haiku-5.5';

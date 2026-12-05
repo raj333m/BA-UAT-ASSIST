@@ -23,7 +23,7 @@ export default function Hld(s: Shared) {
       if (r.ok) draft = { cr: r.cr || sum.cr, title: r.title || '', vars: r.vars || [], tests: r.tests, source: 'ai', layout: r.layout || 'uat15' };
       else { const lib = findLibrary(text); if (lib) draft = { cr: lib.id, title: lib.title, vars: lib.vars, tests: lib.tests.map((t) => ({ ...t, source: 'Sample library' })), source: 'library', layout: lib.layout }; }
       clearInterval(tick); setAt(4);
-      if (!draft) { setPhase('error'); setErr(r.ai === false ? 'The AI is not connected, and this HLD is not one of the sample changes. You can still write the test cases yourself on the next step.' : r.error || 'I could not draft test cases from this HLD.'); s.setDraft({ cr: sum.cr, title: '', vars: [], tests: [], source: 'manual', layout: /account_status|Regulatory 2007 layout/.test(text) ? 'reg2007' : 'uat15' }); return; }
+      if (!draft) { setPhase('error'); setErr(r.ai === false ? 'Automatic drafting for your own HLDs is coming soon. For now, add your test cases on the next step: type them, speak them, or upload them from Excel or CSV.' : 'I could not draft test cases from this HLD this time. You can add them yourself on the next step: type them, speak them, or upload them from Excel or CSV.'); s.setDraft({ cr: sum.cr, title: '', vars: [], tests: [], source: 'manual', layout: /account_status|Regulatory 2007 layout/.test(text) ? 'reg2007' : 'uat15' }); return; }
       s.setDraft(draft); s.setFinalised(false); s.setResult(null); setPhase('done');
     } catch (e) { clearInterval(tick); setPhase('error'); setErr((e as Error).message); }
   };
