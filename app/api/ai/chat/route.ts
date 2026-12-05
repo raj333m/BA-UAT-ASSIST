@@ -1,6 +1,6 @@
 // Aanya's open conversation. Gets the user's words, what is on screen and the actions she may take.
 import { NextResponse } from 'next/server';
-import { aiReady, ask, json, MODEL_CHAT } from '@/lib/server/ai';
+import { aiReady, ask, askGemini, geminiReady, json, MODEL_CHAT } from '@/lib/server/ai';
 import { KNOWLEDGE } from '@/lib/client/faq';
 export const maxDuration = 30;
 export async function GET() { return NextResponse.json({ ai: aiReady() }); }
@@ -18,7 +18,9 @@ You are also an expert business analyst in UK banking, credit reporting, UAT, SQ
 Reply in 1 to 3 short spoken sentences, warm and clear, Indian English, no markdown. Use the screen context to answer precisely, with numbers when you have them. End with the next useful step when it helps.
 If one of the available actions does what the user wants, include its id. Answer only with JSON: {"say": "...", "action": "<id or empty>"}.`;
     const prompt = `Screen: ${String(b.page || '')}\nContext: ${JSON.stringify(b.context || {}).slice(0, 6000)}\nAvailable actions: ${JSON.stringify(actions)}\nUser said: ${String(b.message || '').slice(0, 1000)}`;
-    const out = json<{ say: string; action?: string }>(await ask(MODEL_CHAT, system, prompt, 400));
+    // Gemini only ever sees the visitor's question, the page name and the action list: never file data or results.
+    const safePrompt = `Screen: ${String(b.page || '')}\nAvailable actions: ${JSON.stringify(actions)}\nUser said: ${String(b.message || '').slice(0, 1000)}`;
+    const out = json<{ say: string; action?: string }>(geminiReady() ? await askGemini(system, safePrompt, 600) : await ask(MODEL_CHAT, system, prompt, 400));
     const ids = new Set(actions.map((a: { id: string }) => a.id));
     return NextResponse.json({ ok: true, say: String(out.say || '').slice(0, 600), action: ids.has(out.action) ? out.action : '' });
   } catch (e) { return NextResponse.json({ ok: false, error: (e as Error).message }, { status: 500 }); }

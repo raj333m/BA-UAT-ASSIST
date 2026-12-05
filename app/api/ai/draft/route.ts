@@ -1,6 +1,6 @@
 // Drafts executable test cases from the HLD text. The HLD is sent to the model once and never stored.
 import { NextResponse } from 'next/server';
-import { aiReady, ask, json, MODEL_DRAFT } from '@/lib/server/ai';
+import { draftReady as aiReady, ask, json, MODEL_DRAFT } from '@/lib/server/ai';
 import { compile } from '@/lib/engine/expr.ts';
 import { layoutById, UAT15 } from '@/lib/engine/layout.ts';
 import { LIBRARY } from '@/lib/library.ts';

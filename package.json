@@ -9,6 +9,7 @@
     "test:engine": "node --experimental-strip-types scripts/test-engine.ts"
   },
   "dependencies": {
+    "@ai-sdk/google": "^2.0.115",
     "@upstash/redis": "^1.35.0",
     "ai": "^5.0.0",
     "docx": "^9.5.0",
