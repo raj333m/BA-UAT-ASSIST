@@ -1,0 +1,159 @@
+'use client';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AANYA_SVG, AANYA_CSS } from './art/aanya.svg';
+import { MicIcon } from './Mic';
+import { hush, listenOnce, speak, SpeechRec, stopListening } from '@/lib/client/voice';
+
+export type Act = { id: string; label: string; w: string[]; say: string | ((t: string, raw: string) => string); run?: (t: string, raw: string) => void };
+export type Ask = { q: string; opts: { label: string; say: string; run?: () => void }[] } | null;
+type Props = { page: string; message: string; next?: string; ask?: Ask; sugg?: string[]; acts?: Act[]; context?: Record<string, unknown> };
+
+const greet = () => { let h = 12; try { h = +new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hour12: false, timeZone: 'Asia/Kolkata' }).format(new Date()); } catch {} return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; };
+const ls = (k: string, d: string) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
+const lsSet = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch {} };
+
+export default function Aanya({ page, message, next, ask, sugg = [], acts = [], context = {} }: Props) {
+  const [quiet, setQuiet] = useState(false); const [voice, setVoice] = useState(true);
+  const [reply, setReply] = useState(''); const [you, setYou] = useState('');
+  const [listening, setListening] = useState(false); const [interim, setInterim] = useState(''); const [convo, setConvo] = useState(false);
+  const [thinking, setThinking] = useState(false); const [ai, setAi] = useState(false); const [answered, setAnswered] = useState(false);
+  const [typed, setTyped] = useState(''); const [hello, setHello] = useState(true);
+  const hold = useRef(0); const convoRef = useRef(false); const empty = useRef(0); const interacted = useRef(false);
+  const actsRef = useRef(acts); actsRef.current = acts; const ctxRef = useRef(context); ctxRef.current = context;
+  const quietRef = useRef(quiet); quietRef.current = quiet; const voiceRef = useRef(voice); voiceRef.current = voice;
+
+  useEffect(() => { setQuiet(ls('bauat.quiet', '0') === '1'); setVoice(ls('bauat.voice', '1') === '1'); fetch('/api/ai/chat').then((r) => r.json()).then((j) => setAi(!!j.ai)).catch(() => {}); const t = setTimeout(() => setHello(false), 3800); return () => clearTimeout(t); }, []);
+  const pending = !!ask && !answered && !reply;
+  const shown = reply || message + (pending ? ' ' + ask!.q : '');
+
+  const listenRef = useRef<() => void>(() => {});
+  const say = useCallback((text: string) => {
+    if (!text) return;
+    if (!voiceRef.current || quietRef.current || !interacted.current) { if (convoRef.current) setTimeout(() => listenRef.current(), Math.min(6000, 600 + text.length * 28)); return; }
+    speak(text, () => { if (convoRef.current && !quietRef.current) setTimeout(() => listenRef.current(), 350); });
+  }, []);
+
+  // typing effect + speech whenever what she says changes
+  useEffect(() => {
+    let i = 0; setTyped(''); const id = setInterval(() => { i += 2; setTyped(shown.slice(0, i)); if (i >= shown.length) clearInterval(id); }, 16);
+    say(shown); return () => clearInterval(id);
+  }, [shown, say]);
+  useEffect(() => { if (Date.now() < hold.current) return; setReply(''); setAnswered(false); }, [message, ask?.q]);
+  useEffect(() => {
+    const first = () => { if (interacted.current) return; interacted.current = true; if (voiceRef.current && !quietRef.current) speak(shownRef.current); };
+    window.addEventListener('pointerdown', first, { once: true }); return () => window.removeEventListener('pointerdown', first);
+  }, []);
+  const shownRef = useRef(shown); shownRef.current = shown;
+
+  const understand = useCallback((raw: string): { say: string; run?: () => void; keep?: boolean } | null => {
+    const t = ' ' + raw.toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim() + ' ';
+    const hit = (w: string) => t.includes(' ' + w.trim());
+    const score = (ws: string[], bonus: number) => ws.reduce((s, w) => s + (hit(w) ? w.trim().split(' ').length + bonus : 0), 0);
+    let best: { say: string; run?: () => void; keep?: boolean } | null = null; let bs = 0;
+    for (const a of actsRef.current) { const sc = score(a.w, 0.5); if (sc > bs) { bs = sc; best = { say: typeof a.say === 'function' ? '' : a.say, run: () => a.run?.(t, raw), keep: !a.run }; (best as any)._a = a; } }
+    if (ask && !answered) ask.opts.forEach((o) => { const ws = o.label.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(' ').filter((w) => w.length > 1); const sc = ws.length && ws.every((w) => hit(w)) ? 2.2 : 0; if (sc > bs) { bs = sc; best = { say: o.say, run: () => { setAnswered(true); o.run?.(); }, keep: true }; } });
+    const B: [string[], string, (() => void)?][] = [
+      [['hello', 'hi ', 'hey', 'namaste', 'good morning', 'good afternoon', 'good evening'], greet() + '! I am Aanya. ' + (next || 'Tell me what you would like to do.')],
+      [['who are you', 'your name', 'are you real', 'are you ai'], 'I am Aanya, your UAT assistant. I read your design document, draft the test cases, compare your BAU and post-change files and explain every difference. Just talk to me.'],
+      [['what can you do', 'help', 'how does this work', 'how does it work', 'what is this app'], 'Three inputs, three outputs. You give me the High-Level Design, the BAU file and the post-change file. I give you test cases, a summary and a detailed A versus B analysis, ready to export. ' + (next || '')],
+      [['what next', 'whats next', 'what should i do', 'guide me', 'what now', 'next step'], message + ' ' + (next || '')],
+      [['repeat', 'say again', 'pardon', 'come again'], message],
+      [['secure', 'security', 'safe', 'privacy', 'stored', 'retain', 'save my data', 'confidential'], 'Your data is safe. Nothing you upload is stored, by the app or by me. I read your files in your own browser to build the analysis, you download it, and that is it. Only your registration and feedback are kept.'],
+      [['how long', 'how much time', 'how fast'], 'Usually under 10 minutes from design document to sign-off ready results. Even 5 lakh records compare in seconds.'],
+      [['price', 'cost', 'free', 'charge'], 'It is free while in preview.'],
+      [['thank', 'great job', 'well done', 'awesome'], 'You are welcome! ' + (next || '')],
+      [['stop listening', 'bye', 'goodbye', 'thats all', 'that is all'], 'Okay, I will stop listening. Tap to talk whenever you need me.', () => { convoRef.current = false; setConvo(false); }],
+      [['be quiet', 'stop talking', 'pause', 'shut up', 'mute'], 'Pausing. Tap me to resume.', () => { setQuiet(true); lsSet('bauat.quiet', '1'); convoRef.current = false; setConvo(false); hush(); }],
+    ];
+    for (const [ws, s, run] of B) { const sc = score(ws, 0); if (sc > bs) { bs = sc; best = { say: s, run, keep: !run }; (best as any)._a = null; } }
+    if (best && (best as any)._a && typeof (best as any)._a.say === 'function') { const a = (best as any)._a as Act; best.say = (a.say as (t: string, r: string) => string)(t, raw); best.run = a.run ? () => a.run!(t, raw) : undefined; }
+    return bs > 0 ? best : null;
+  }, [ask, answered, message, next]);
+
+  const hear = useCallback(async (raw: string) => {
+    const text = raw.trim(); if (!text) return; interacted.current = true;
+    setYou(text); setInterim('');
+    const r = understand(text);
+    if (r) { hold.current = r.keep ? Date.now() + 14000 : 0; setReply(r.say || 'Done.'); if (r.run) setTimeout(() => { try { r.run!(); } catch {} }, 500); return; }
+    if (ai) {
+      setThinking(true); setReply('Let me think…');
+      try {
+        const res = await fetch('/api/ai/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: text, page, context: ctxRef.current, actions: actsRef.current.map((a) => ({ id: a.id, label: a.label })) }) });
+        const j = await res.json();
+        if (j.ok) { hold.current = Date.now() + 16000; setReply(j.say || 'Done.'); const a = actsRef.current.find((x) => x.id === j.action); if (a) setTimeout(() => { try { const t = ' ' + text.toLowerCase() + ' '; if (typeof a.say === 'function') a.say(t, text); a.run?.(t, text); } catch {} }, 600); setThinking(false); return; }
+      } catch {}
+      setThinking(false);
+    }
+    hold.current = Date.now() + 14000;
+    setReply(`I heard "${text}", but I am not sure what you need. ` + (sugg.length ? 'Try ' + sugg.slice(0, 3).map((x) => '"' + x + '"').join(', ') + '.' : 'Ask me what to do next.'));
+  }, [understand, ai, page, sugg]);
+  useEffect(() => { (window as any).__aanyaHear = hear; }, [hear]);
+
+  const listen = useCallback(async () => {
+    if (!SpeechRec()) { setReply('Voice is not supported in this browser. Chrome or Edge works best. Meanwhile, tap a suggestion below.'); convoRef.current = false; setConvo(false); return; }
+    setListening(true); setInterim('');
+    const r = await listenOnce((t) => setInterim(t));
+    setListening(false);
+    if (r.error === 'not-allowed' || r.error === 'service-not-allowed' || r.error === 'audio-capture') { convoRef.current = false; setConvo(false); setReply('I cannot reach your microphone. Allow the microphone for this site, or tap a suggestion below.'); return; }
+    if (r.text) { empty.current = 0; hear(r.text); return; }
+    empty.current++;
+    if (convoRef.current && empty.current < 3) { setTimeout(() => listenRef.current(), 250); return; }
+    if (convoRef.current) { convoRef.current = false; setConvo(false); setReply('I will wait here. Tap to talk when you are ready.'); }
+  }, [hear]);
+  listenRef.current = listen;
+
+  const talk = () => {
+    interacted.current = true;
+    if (listening || convo) { stopListening(); convoRef.current = false; setConvo(false); setListening(false); return; }
+    if (quiet) { setQuiet(false); lsSet('bauat.quiet', '0'); }
+    empty.current = 0; convoRef.current = true; setConvo(true); hush(); listen();
+  };
+  const toggleQuiet = () => { interacted.current = true; const q = !quiet; setQuiet(q); lsSet('bauat.quiet', q ? '1' : '0'); if (q) { hush(); stopListening(); convoRef.current = false; setConvo(false); } else speak(shown); };
+  const toggleVoice = () => { const v = !voice; setVoice(v); lsSet('bauat.voice', v ? '1' : '0'); if (!v) hush(); };
+  const chips = pending ? ask!.opts.map((o) => o.label) : sugg.slice(0, 3);
+  const talkingNow = !quiet && typed.length < shown.length;
+
+  return (
+    <aside className="aanya" aria-label="Aanya, your assistant">
+      <style>{AANYA_CSS + CSS}</style>
+      <div className="aa-bubble" role="status" aria-live="polite">
+        {you && <span className="aa-you">🗣 “{you}”</span>}
+        <span className="aa-msg">{quiet ? 'Paused. Tap me to resume.' : typed}{thinking && <span className="aa-dots">…</span>}</span>
+        {listening && <span className="aa-hear"><i className="aa-wave" />{interim ? '“' + interim + '…”' : 'I am listening…'}</span>}
+        {!reply && !pending && next && !quiet && <span className="aa-next">{next}</span>}
+      </div>
+      <div className="aa-figure">
+        <button type="button" onClick={toggleQuiet} className={'aa-btn ' + (hello ? 'namaste' : 'idle') + (talkingNow ? ' talking' : '')} aria-label={quiet ? 'Resume Aanya' : 'Pause Aanya'} title={quiet ? 'Tap to resume' : 'Tap me to pause'} dangerouslySetInnerHTML={{ __html: AANYA_SVG }} />
+        <div className="aa-controls">
+          <div className="row" style={{ gap: 6, justifyContent: 'center' }}>
+            <button type="button" className={'aa-talk' + (listening ? ' on' : '')} onClick={talk}><MicIcon size={14} />{listening ? 'Listening… tap to stop' : convo ? 'Hands-free on' : 'Tap to talk'}</button>
+            <button type="button" className="aa-voice" onClick={toggleVoice} aria-label={voice ? 'Mute voice' : 'Unmute voice'}>{voice ? '🔊' : '🔇'}</button>
+          </div>
+          <span className="aa-hint">{quiet ? 'Tap me to resume' : 'Tap me to pause'}{ai ? ' · AI on' : ''}</span>
+          {!quiet && chips.length > 0 && (<div className="aa-sugg"><span className="aa-head">{pending ? 'Say or tap your answer' : 'Try saying'}</span>{chips.map((c) => <button key={c} type="button" onClick={() => hear(c)}>“{c}”</button>)}</div>)}
+        </div>
+      </div>
+    </aside>
+  );
+}
+const CSS = `
+.aanya{position:fixed;z-index:50;right:24px;top:96px;width:356px;display:flex;gap:10px;align-items:flex-start;pointer-events:none}
+.aanya *{pointer-events:auto}
+.aa-bubble{flex:1;min-width:0;margin-top:40px;background:#fff;border-radius:18px 4px 18px 18px;box-shadow:0 14px 34px rgba(17,27,33,.16);padding:14px 16px;display:flex;flex-direction:column;gap:7px;max-height:300px;overflow-y:auto;overflow-x:hidden}
+.aa-you{align-self:flex-end;max-width:100%;font-size:12px;color:var(--brown);background:var(--soft);border-radius:12px 12px 2px 12px;padding:5px 9px}
+.aa-msg{font-size:14px;line-height:1.5;color:var(--ink)}.aa-next{font-size:12.5px;line-height:1.4;color:var(--muted)}
+.aa-hear{display:flex;align-items:center;gap:6px;font-size:12.5px;font-style:italic;color:var(--deep)}
+.aa-wave{display:inline-block;width:3px;height:10px;border-radius:2px;background:var(--accent);animation:wave .7s ease-in-out infinite}
+.aa-dots{animation:blink 1s step-end infinite}
+.aa-figure{width:130px;display:flex;flex-direction:column;align-items:center;gap:8px}
+.aa-btn{border:0;padding:0;background:transparent}
+.aa-controls{display:flex;flex-direction:column;align-items:center;gap:6px;width:210px;margin-right:0}
+.aa-talk{display:inline-flex;align-items:center;gap:6px;border:0;border-radius:999px;background:var(--accent);color:#fff;font-weight:800;font-size:13px;padding:8px 12px;white-space:nowrap}
+.aa-talk.on{background:var(--ink);animation:halo 1.6s ease-in-out infinite}
+.aa-voice{border:0;background:#fff;border-radius:999px;width:32px;height:32px;box-shadow:0 4px 12px rgba(0,0,0,.08)}
+.aa-hint{font-size:11.5px;font-weight:600;color:var(--muted);background:rgba(255,255,255,.8);border-radius:999px;padding:3px 8px}
+.aa-sugg{display:flex;flex-direction:column;align-items:center;gap:5px;width:210px}
+.aa-head{font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--brown)}
+.aa-sugg button{max-width:210px;border:1px solid var(--line);background:#fff;color:var(--brown);border-radius:999px;padding:5px 11px;font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:1099px){.aanya{top:auto;bottom:12px;right:12px;left:12px;width:auto;align-items:flex-end}.aa-bubble{margin:0;max-height:140px}.aa-figure{width:110px}.aa-btn svg{width:70px;height:134px}.aa-sugg,.aa-hint{display:none}.aa-controls{width:110px}}
+`;
