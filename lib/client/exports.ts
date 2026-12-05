@@ -1,6 +1,6 @@
 // Builds the downloads in the browser. Nothing is uploaded or stored.
 import type { CompareResult, TestCase } from '../engine/types.ts';
-export type Pack = { cr: string; title: string; user: string; result: CompareResult; tests: TestCase[]; fileA: string; fileB: string };
+export type Pack = { cr: string; title: string; user: string; result: CompareResult; tests: TestCase[]; fileA: string; fileB: string; hld?: { name: string; text: string } | null };
 const fmt = (n: number) => n.toLocaleString('en-IN');
 const stamp = () => new Date().toLocaleString('en-GB', { timeZone: 'Asia/Kolkata' });
 const label = { e: 'As expected', u: 'Not as expected', n: 'Not covered by a test case' } as const;
@@ -33,11 +33,23 @@ export function exportCsv(p: Pack) {
 export async function exportXlsx(p: Pack) {
   const XLSX = await import('xlsx');
   const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['BA Tester Assist · UAT results'], [], ...summaryLines(p)]), 'Summary');
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([TC_HEAD, ...tcRows(p)]), 'Test cases');
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([CH_HEAD, ...chRows(p).slice(0, 1_000_000)]), 'Changes');
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Account only in BAU (A − B)'], ...p.result.aMinusB.slice(0, 1_000_000).map((x) => [x])]), 'A minus B');
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Account only in post-change (B − A)'], ...p.result.bMinusA.slice(0, 1_000_000).map((x) => [x])]), 'B minus A');
+  const MAX = 1_048_000; // Excel's row limit per sheet
+  const add = (rows: unknown[][], name: string, widths: number[]) => { const ws = XLSX.utils.aoa_to_sheet(rows); ws['!cols'] = widths.map((wch) => ({ wch })); XLSX.utils.book_append_sheet(wb, ws, name); };
+  // 1. HLD: the design document the test cases came from, one paragraph per row
+  const paras = (p.hld?.text || '').split(/\r?\n/).map((x) => x.trim()).filter(Boolean)
+    .flatMap((x) => x.length > 30000 ? x.match(/[\s\S]{1,30000}/g)! : [x]);
+  add([['High level design (HLD)'], ['Change', `${p.cr} ${p.title}`.trim()], ['Document', p.hld?.name || 'Not uploaded (test cases were entered by hand)'], [],
+    ...(paras.length ? paras.map((x) => [x]) : [['The HLD text is not available for this run.']])], 'HLD', [120, 60]);
+  // 2. Test cases, with how each one did
+  add([TC_HEAD, ...tcRows(p)], 'Test cases', [12, 40, 22, 40, 40, 12, 10, 10, 60]);
+  // 3. Summary: the go-live answer
+  add([['BA Tester Assist · UAT summary'], [], ...summaryLines(p)], 'Summary', [30, 70]);
+  // 4. Detailed: every changed value, then accounts only in A (A − B) and only in B (B − A)
+  const det: unknown[][] = [CH_HEAD, ...chRows(p)];
+  for (const x of p.result.aMinusB) det.push([x, '(whole account)', 'present', 'missing', '', 'Only in BAU (A − B)', '']);
+  for (const x of p.result.bMinusA) det.push([x, '(whole account)', 'missing', 'present', '', 'Only in post-change (B − A)', '']);
+  if (det.length > MAX) { det.length = MAX; det.push(['Excel holds about 10 lakh rows per sheet. The CSV export has every row.']); }
+  add(det, 'Detailed', [18, 22, 18, 18, 12, 26, 60]);
   const out = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
   save(new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), base(p) + '.xlsx');
 }
