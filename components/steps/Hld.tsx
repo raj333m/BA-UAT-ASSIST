@@ -57,7 +57,7 @@ export default function Hld(s: Shared) {
       </div>)}
       {phase === 'done' && s.draft && (<div className="card rise" style={{ display: 'grid', gap: 12 }}>
         <div className="row spread"><b style={{ fontSize: 18 }}>✅ {s.hld?.name}</b><span className={'pill ' + (s.draft.source === 'ai' ? 'good' : 'soft')}>{s.draft.source === 'ai' ? 'Drafted by AI' : 'Sample library'}</span></div>
-        <div className="kpis">{[[s.draft.cr || '—', 'change'], [String(info?.rules ?? '—'), 'business rules found'], [String(s.draft.tests.length), 'test cases drafted'], [String(s.draft.vars.length), 'impacted variables']].map(([v, k]) => <div key={k} className="kpi"><b>{v}</b><span>{k}</span></div>)}</div>
+        <div className="kpis">{[[s.draft.cr || '—', 'change'], [String(Math.max(info?.rules || 0, new Set(s.draft.tests.map((t) => t.field)).size) || '—'), 'business rules found'], [String(s.draft.tests.length), 'test cases drafted'], [String(s.draft.vars.length), 'impacted variables']].map(([v, k]) => <div key={k} className="kpi"><b>{v}</b><span>{k}</span></div>)}</div>
         {s.draft.vars.length > 0 && <div className="row">{s.draft.vars.map((v) => <span key={v} className="pill soft mono">{v}</span>)}</div>}
         <div className="row spread"><button className="btn ghost small" onClick={() => input.current?.click()}>Upload another HLD</button><button className="btn" onClick={() => s.go('tests')}>Review {s.draft.tests.length} test cases →</button></div>
       </div>)}

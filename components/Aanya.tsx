@@ -10,8 +10,8 @@ export type Ask = { q: string; opts: { label: string; say: string; run?: () => v
 type Props = { page: string; message: string; next?: string; ask?: Ask; sugg?: string[]; acts?: Act[]; context?: Record<string, unknown>; pose?: 'namaste' | ''; onDone?: () => void };
 
 const greet = () => { let h = 12; try { h = +new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hour12: false, timeZone: 'Asia/Kolkata' }).format(new Date()); } catch {} return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; };
-const ls = (k: string, d: string) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
-const lsSet = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch {} };
+const ls = (k: string, d: string) => { try { return sessionStorage.getItem(k) ?? d; } catch { return d; } };
+const lsSet = (k: string, v: string) => { try { sessionStorage.setItem(k, v); } catch {} };
 
 export default function Aanya({ page, message, next, ask, sugg = [], acts = [], context = {}, pose = '', onDone }: Props) {
   const doneRef = useRef(onDone); doneRef.current = onDone; const replyRef = useRef(''); const lineTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -19,7 +19,7 @@ export default function Aanya({ page, message, next, ask, sugg = [], acts = [], 
   const [reply, setReply] = useState(''); const [you, setYou] = useState('');
   const [listening, setListening] = useState(false); const [interim, setInterim] = useState(''); const [convo, setConvo] = useState(false);
   const [thinking, setThinking] = useState(false); const [ai, setAi] = useState(false); const [answered, setAnswered] = useState(false);
-  const [typed, setTyped] = useState(''); const [hello, setHello] = useState(true); const [askText, setAskText] = useState(''); const [askOpen, setAskOpen] = useState(false); const askIn = useRef<HTMLInputElement>(null);
+  const [typed, setTyped] = useState(''); const [hello, setHello] = useState(true); const [askText, setAskText] = useState(''); const [askOpen, setAskOpen] = useState(false); const [heard, setHeard] = useState(false); const askIn = useRef<HTMLInputElement>(null);
   const hold = useRef(0); const convoRef = useRef(false); const empty = useRef(0); const interacted = useRef(false);
   const actsRef = useRef(acts); actsRef.current = acts; const ctxRef = useRef(context); ctxRef.current = context;
   const quietRef = useRef(quiet); quietRef.current = quiet; const voiceRef = useRef(voice); voiceRef.current = voice;
@@ -50,7 +50,7 @@ export default function Aanya({ page, message, next, ask, sugg = [], acts = [], 
   const askOpenRef = useRef(false); askOpenRef.current = askOpen;
   useEffect(() => { if (Date.now() < hold.current || askOpenRef.current) return; setReply(''); setAnswered(false); }, [message, ask?.q]);
   useEffect(() => {
-    const first = () => { if (interacted.current) return; interacted.current = true; if (voiceRef.current && !quietRef.current) sayRef.current(shownRef.current); };
+    const first = () => { setHeard(true); if (interacted.current) return; interacted.current = true; if (voiceRef.current && !quietRef.current) sayRef.current(shownRef.current); };
     window.addEventListener('pointerdown', first, { once: true }); return () => window.removeEventListener('pointerdown', first);
   }, []);
   const shownRef = useRef(shown); shownRef.current = shown; const sayRef = useRef(say); sayRef.current = say;
@@ -81,7 +81,7 @@ export default function Aanya({ page, message, next, ask, sugg = [], acts = [], 
   }, [ask, answered, message, next]);
 
   const hear = useCallback(async (raw: string) => {
-    const text = raw.trim(); if (!text) return; interacted.current = true;
+    const text = raw.trim(); if (!text) return; interacted.current = true; setHeard(true);
     setYou(text); setInterim('');
     const r = understand(text); const k = faq(text);
     const act = (x: NonNullable<typeof r>) => { hold.current = x.keep ? Date.now() + 14000 : 0; setReply(x.say || 'Done.'); if (x.run) setTimeout(() => { try { x.run!(); } catch {} }, 500); };
@@ -119,14 +119,14 @@ export default function Aanya({ page, message, next, ask, sugg = [], acts = [], 
 
   // "Ask me": pauses the walkthrough and answers the visitor's own question. Closing it resumes the walkthrough.
   const openAsk = () => {
-    interacted.current = true; if (quiet) { setQuiet(false); lsSet('bauat.quiet', '0'); }
+    interacted.current = true; setHeard(true); if (quiet) { setQuiet(false); lsSet('bauat.quiet', '0'); }
     if (askOpen) { stopListening(); setListening(false); setAskOpen(false); setYou(''); hold.current = 0; setReply(''); return; }
     hush(); setAskOpen(true); setYou(''); hold.current = Date.now() + 600000; setReply('Sure! What would you like to know? Type your question, or tap the mic and ask.');
     setTimeout(() => askIn.current?.focus(), 80);
   };
-  const askByVoice = () => { interacted.current = true; if (listening) { stopListening(); setListening(false); return; } convoRef.current = false; setConvo(false); hush(); listen(); };
-  const toggleQuiet = () => { interacted.current = true; const q = !quiet; setQuiet(q); lsSet('bauat.quiet', q ? '1' : '0'); if (q) { hush(); stopListening(); convoRef.current = false; setConvo(false); } else sayRef.current(shown); };
-  const toggleVoice = () => { interacted.current = true; const v = !voice; setVoice(v); voiceRef.current = v; lsSet('bauat.voice', v ? '1' : '0'); if (!v) hush(); else sayRef.current(shownRef.current); };
+  const askByVoice = () => { interacted.current = true; setHeard(true); if (listening) { stopListening(); setListening(false); return; } convoRef.current = false; setConvo(false); hush(); listen(); };
+  const toggleQuiet = () => { interacted.current = true; setHeard(true); const q = !quiet; setQuiet(q); lsSet('bauat.quiet', q ? '1' : '0'); if (q) { hush(); stopListening(); convoRef.current = false; setConvo(false); } else sayRef.current(shown); };
+  const toggleVoice = () => { interacted.current = true; setHeard(true); const v = !voice; setVoice(v); voiceRef.current = v; lsSet('bauat.voice', v ? '1' : '0'); if (!v) hush(); else sayRef.current(shownRef.current); };
   const chips = pending ? ask!.opts.map((o) => o.label) : sugg.slice(0, 3);
   const talkingNow = !quiet && typed.length < shown.length;
 
@@ -138,6 +138,7 @@ export default function Aanya({ page, message, next, ask, sugg = [], acts = [], 
         <span className="aa-msg">{quiet ? 'Paused. Tap me to resume.' : typed}{thinking && <span className="aa-dots">…</span>}</span>
         {listening && <span className="aa-hear"><i className="aa-wave" />{interim ? '“' + interim + '…”' : 'I am listening…'}</span>}
         {!reply && !pending && next && !quiet && <span className="aa-next">{next}</span>}
+        {!heard && voice && !quiet && <span className="aa-tap">🔊 Tap anywhere on the page to hear me</span>}
         {askOpen && <>
           <form className="aa-ask" onSubmit={(e) => { e.preventDefault(); const v = askText.trim(); if (!v) return; setAskText(''); hush(); hear(v); }}>
             <input ref={askIn} aria-label="Your question for Aanya" placeholder="Type your question…" value={askText} onChange={(e) => setAskText(e.target.value)} />
@@ -149,7 +150,7 @@ export default function Aanya({ page, message, next, ask, sugg = [], acts = [], 
       </div>
       <div className="aa-figure">
         {!quiet && !pending && sugg.length > 0 && <div className="aa-side l"><span className="aa-head">Try</span>{sugg.filter((c) => !c.trim().endsWith('?')).slice(0, 3).map((c, i) => <button key={c} type="button" style={{ animationDelay: i * 0.7 + 's' }} onClick={() => hear(c)}>{c}</button>)}</div>}
-        {!quiet && !pending && <div className="aa-side r"><span className="aa-head">Ask me</span>{QUESTIONS.slice(0, 3).map((q, i) => <button key={q} type="button" style={{ animationDelay: 0.35 + i * 0.7 + 's' }} onClick={() => { interacted.current = true; hush(); hear(q); }}>{q}</button>)}</div>}
+        {!quiet && !pending && <div className="aa-side r"><span className="aa-head">Ask me</span>{QUESTIONS.slice(0, 3).map((q, i) => <button key={q} type="button" style={{ animationDelay: 0.35 + i * 0.7 + 's' }} onClick={() => { interacted.current = true; setHeard(true); hush(); hear(q); }}>{q}</button>)}</div>}
         <button type="button" onClick={toggleQuiet} className={'aa-btn ' + (hello || pose === 'namaste' ? 'namaste' : 'idle') + (talkingNow ? ' talking' : '')} aria-label={quiet ? 'Resume Aanya' : 'Pause Aanya'} title={quiet ? 'Tap to resume' : 'Tap me to pause'} dangerouslySetInnerHTML={{ __html: AANYA_SVG }} />
         <div className="aa-controls">
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
@@ -173,6 +174,7 @@ const CSS = `
 .aa-hear{display:flex;align-items:center;gap:6px;font-size:12.5px;font-style:italic;color:var(--deep)}
 .aa-wave{display:inline-block;width:3px;height:10px;border-radius:2px;background:var(--accent);animation:wave .7s ease-in-out infinite}
 .aa-dots{animation:blink 1s step-end infinite}
+.aa-tap{align-self:flex-start;font-size:12px;font-weight:800;color:var(--deep);background:var(--soft);border-radius:999px;padding:4px 10px;animation:halo 1.8s ease-in-out infinite}
 
 .aa-ask{display:flex;gap:6px;margin-top:2px;position:sticky;bottom:-4px;background:#fff;padding:4px 0 2px}.aa-ask input{flex:1;min-width:0;border:1px solid var(--line);border-radius:999px;padding:8px 12px;font-size:13px;background:var(--soft2,#FFF7ED);color:var(--ink)}.aa-ask input:focus{outline:2px solid var(--accent);outline-offset:1px}.aa-qs{display:flex;flex-wrap:wrap;gap:5px}.aa-qs button{border:1px solid var(--line);background:#fff;color:var(--brown);border-radius:999px;padding:4px 10px;font-size:11.5px;font-weight:600}
 .aa-ask .aa-askmic{background:var(--soft);color:var(--deep)}.aa-ask .aa-askmic.on{background:var(--ink);color:#fff;animation:halo 1.6s ease-in-out infinite}

@@ -86,7 +86,7 @@ export default function Tests(s: Shared) {
       </div>
       {d.vars.length > 0 && <div className="card rise row" style={{ padding: 16 }}>✨ <span>Impacted variables:</span>{d.vars.map((v) => <span key={v} className="pill soft mono">{v}</span>)}</div>}
       <div className="row rise">
-        <span className="field searchbox"><input className="input" type="search" aria-label="Search test cases" placeholder="Search test cases, or tap the mic" value={q} onChange={(e) => setQ(e.target.value)} />
+        <span className="field searchbox"><input className="input" type="search" aria-label="Search test cases" placeholder="Search test cases" value={q} onChange={(e) => setQ(e.target.value)} />
           <button type="button" className={'mic' + (dict.on === 'q' ? ' on' : '')} aria-label="Say what to search for" onClick={() => dict.start('q', (t) => setQ(t.replace(/[.]+$/, '')))}><MicIcon /></button></span>
         {([['all', 'All ' + tests.length], ['on', 'Approved ' + approved.length], ['off', 'Unticked ' + (tests.length - approved.length)], ['ba', 'Added by you'], ['bad', 'Need a rule ' + bad.length]] as const).map(([k, l]) => <button key={k} className="chip" aria-pressed={tf === k} onClick={() => setTf(k)}>{l}</button>)}
         <button className="btn ghost small" style={{ marginLeft: 'auto', borderColor: 'var(--good)', color: 'var(--goodInk)' }} onClick={() => setTests(tests.map((t) => ({ ...t, approved: true })))}>✓ Approve all</button>
