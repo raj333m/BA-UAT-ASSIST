@@ -139,3 +139,7 @@ textarea.input.grow.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
 .recon-t .table td.mono{white-space:nowrap;font-size:12.5px}
 @media (max-width:560px){.recon-t .table{min-width:0}.recon-t .table td.mono{font-size:11px;white-space:normal;word-break:break-all}.recon-t .table th{font-size:10px;white-space:normal}.recon-t .table td,.recon-t .table th{padding:5px 4px}.recon-t .table th:first-child,.recon-t .table td:first-child{width:34%}}
 .basis{margin-top:4px;font-size:12.5px}.recon-t .table th{letter-spacing:.02em;font-size:10.5px}
+.voicefinish{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1.5px dashed var(--line);border-radius:14px;background:var(--soft);font-size:13.5px;color:var(--brown)}
+.voicefinish b{color:var(--deep)}
+.vf-mic{flex:none;width:42px;height:42px;border-radius:999px;border:0;background:var(--accent);color:#fff;display:inline-flex;align-items:center;justify-content:center;box-shadow:0 6px 14px rgba(234,88,12,.3);cursor:pointer}
+.voicefinish.on{border-style:solid;border-color:var(--accent)}.voicefinish.on .vf-mic{background:var(--ink);animation:halo 1.4s ease-in-out infinite}

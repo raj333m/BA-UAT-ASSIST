@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { Shared } from '../App';
 import { SCENES, SCENE_CSS } from '../art/scenes';
 import { VoiceInput } from '../Mic';
-import { fillFrom, norm, useDictation } from '@/lib/client/voice';
+import { fillFrom, listenOnce, norm, useDictation } from '@/lib/client/voice';
 
 const greetWord = () => { let h = 12; try { h = +new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hour12: false, timeZone: 'Asia/Kolkata' }).format(new Date()); } catch {} return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; };
 // Aanya's welcome: greet and thank, the problem, then the solution. Each line waits until she has finished the previous one.
@@ -32,6 +32,7 @@ function Jumble({ text, k }: { text: string; k: number }) {
 
 export default function Home(s: Shared) {
   const [beat, setBeat] = useState(0); const [sheet, setSheet] = useState<'' | 'reg' | 'in'>(''); const [f, setF] = useState<F>({ cc: '+91' });
+  const [vc, setVc] = useState<{ on: boolean; heard: string; tip: string }>({ on: false, heard: '', tip: '' });
   const [agree, setAgree] = useState(false); const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
   const dict = useDictation();
   const st = STORY[beat]; const [security, setSecurity] = useState(false);
@@ -45,6 +46,19 @@ export default function Home(s: Shared) {
   const mic = (k: string, kind: string) => dict.start(k, (t) => set(k, norm(kind, t)));
   const need = (list: [string, string][]) => list.filter(([k]) => !f[k]).map(([, l]) => l);
 
+  // One mic for the last step: "I agree and register me" ticks the consent and submits; "sign me in" signs in.
+  const voiceFinish = async () => {
+    if (vc.on) return;
+    setVc({ on: true, heard: '', tip: '' });
+    const res = await listenOnce((t) => setVc((v) => ({ ...v, heard: t })));
+    const t = (res.text || '').toLowerCase();
+    if (res.error && !t) { setVc({ on: false, heard: '', tip: res.error === 'not-allowed' ? 'Please allow the microphone, then tap the mic again.' : 'Voice is not available in this browser. Chrome or Edge works best, or tap the box and the button.' }); return; }
+    const agreed = agree || /\b(agree|accept|consent|yes)\b/.test(t);
+    const go = /(register|submit|sign me up|create|finish|go ahead|continue|sign in|sign me in|log in|login)/.test(t);
+    if (sheet === 'reg' && /\b(agree|accept|consent|yes)\b/.test(t)) setAgree(true);
+    if (sheet === 'in' ? go : go && agreed) { setVc({ on: false, heard: t, tip: '' }); if (sheet === 'in') signIn(); else register(true); return; }
+    setVc({ on: false, heard: t, tip: sheet === 'reg' ? (agreed ? 'Consent ticked ✓ Now tap the mic and say “register me”.' : 'Say “I agree and register me”.') : 'Say “sign me in”.' });
+  };
   const register = async (agreed = agree) => {
     const miss = need([['name', 'name'], ['email', 'email'], ['phone', 'WhatsApp number']]);
     if (miss.length) { setErr('Please add your ' + miss.join(', ') + '.'); return 'I still need your ' + miss.join(', ') + '. Just say it, or tap the mic in the field.'; }
@@ -131,6 +145,12 @@ export default function Home(s: Shared) {
             </div>
             {sheet === 'reg' && <label className="row" style={{ alignItems: 'flex-start', gap: 10, fontSize: 13.5, color: 'var(--muted)', flexWrap: 'nowrap' }}><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} style={{ marginTop: 3, width: 18, height: 18, flex: 'none' }} />I agree that only my name, email and WhatsApp number are kept. My files and results are never stored.</label>}
             {err && <span className="err" role="alert">{err}</span>}
+            <div className={'voicefinish' + (vc.on ? ' on' : '')}>
+              <button type="button" className="vf-mic" onClick={voiceFinish} aria-label={sheet === 'reg' ? 'Say I agree and register me' : 'Say sign me in'}>
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>
+              </button>
+              <span>{vc.on ? (vc.heard ? '“' + vc.heard + '”' : 'Listening… speak now') : vc.tip || (sheet === 'reg' ? <>Or tap the mic and say <b>“I agree and register me”</b></> : <>Or tap the mic and say <b>“sign me in”</b></>)}</span>
+            </div>
             <button className="btn" disabled={busy} onClick={() => (sheet === 'reg' ? register() : signIn())}>{busy ? 'Please wait…' : sheet === 'reg' ? 'Register & test my first change' : 'Sign in'}</button>
             {sheet === 'in' ? <span className="note">Use the WhatsApp number and email you registered with. New here? <a href="#" onClick={(e) => { e.preventDefault(); setSheet('reg'); }}>Register free</a></span> : <span className="note">Already registered? <a href="#" onClick={(e) => { e.preventDefault(); setSheet('in'); }}>Sign in</a></span>}
           </div>
