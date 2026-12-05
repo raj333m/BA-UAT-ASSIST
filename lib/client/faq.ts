@@ -20,9 +20,9 @@ const KB: Entry[] = [
     a: 'Please use dummy or masked UAT data, never real customer data. The files never leave your browser, but masking is still good practice under bank data policies.' },
 
   // HLD
-  { k: ['hld', 'high level design', 'design document', 'what is hld', 'which document', 'upload hld', 'hld format'],
+  { k: ['hld', 'high level design', 'design document', 'what is hld', 'which document', 'upload hld', 'hld format', 'which formats can i upload', 'formats can i upload', 'formats'],
     a: 'The HLD is the High-Level Design for the change: what is changing, which fields are impacted and the business rules. Upload it as Word, PDF or text. I read the rules and turn each one into a test case with the field, when it applies and the accepted values.' },
-  { k: ['no hld', 'without hld', 'dont have hld', 'sample hld', 'sample', 'example hld', 'demo', 'manual test case', 'write test cases myself'],
+  { k: ['dont have an hld', 'i dont have an hld', 'no hld', 'without hld', 'dont have hld', 'sample hld', 'sample', 'example hld', 'demo', 'manual test case', 'write test cases myself'],
     a: 'No HLD? No problem. On step 1, pick one of the three sample HLDs. Each comes with its own pre-change and post-change files, which I attach for you on step 3. Or add your own test cases by typing, by voice, or from Excel or CSV.' },
 
   // Test cases
@@ -44,7 +44,7 @@ const KB: Entry[] = [
     a: 'The BAU file, also called file A, is the output before the change, from the current production logic. I compare it with the post-change file to see exactly what the change did.' },
   { k: ['post change', 'after file', 'file b', 'new file'],
     a: 'The post-change file, also called file B, is the output after the change is applied. Every difference from the BAU file is checked against your test cases.' },
-  { k: ['wrong format', 'error', 'format error', 'missing column', 'bad date', 'not accepted', 'file rejected'],
+  { k: ['wrong format', 'error', 'format error', 'missing column', 'bad date', 'not accepted', 'file rejected', 'file is rejected', 'rejected'],
     a: 'If a file has a missing column, a bad date or a value that is not a number, I tell you exactly which row and column, so you can fix it and upload again. Warnings like duplicate accounts are shown but do not stop the check.' },
 
   // Results
@@ -59,6 +59,14 @@ const KB: Entry[] = [
   { k: ['export to excel', 'export excel', 'excel export', 'export as', 'export', 'download', 'pdf', 'word', 'docx', 'report', 'share results', 'workbook', 'sheets', 'tabs'],
     a: 'You can export as CSV, Excel, PDF or Word. The Excel file is one workbook with four tabs: the HLD, the test cases, the summary, and the detailed results including A minus B and B minus A.' },
 
+  { k: ['reconciliation', 'reconcile', 'volume reconciliation', 'total accounts', 'balance totals', 'account totals'],
+    a: 'Reconciliation compares the pre-change and post-change files as a whole: total accounts in each file, accounts in both, A minus B and B minus A, accounts by status and by product, and the balance totals. The volume check confirms that accounts in both plus those in only one file add up to each file total. A difference is expected only where the HLD changes that field.' },
+  { k: ['test another change', 'another change', 'start again', 'new change', 'next change'],
+    a: 'To test another change, tap Test another change after your feedback, or tap the BA Tester Assist logo at the top. Then upload the next HLD or pick a sample. Nothing from the previous change is kept.' },
+  { k: ['why give feedback', 'feedback stored', 'is my feedback stored'],
+    a: 'Your feedback helps us improve BA Tester Assist. Only your rating and comments are kept with your registration. Your files and results are never stored.' },
+  { k: ['edit a test case', 'edit test case', 'change a test case', 'how do i edit'],
+    a: 'Tap any cell of a test case and type, or tap its mic and speak. You can add a test case, delete one, or untick it so it is not used. When they look right, tap Finalise test cases.' },
   // Domain rules for the current changes
   { k: ['default satisfaction', 'satisfaction date', 'dflt sts', 'satisfied'],
     a: 'For the default satisfaction date: it should be populated only when the account status is 8, default, and the current balance is 0, and it must be a month-end date.' },

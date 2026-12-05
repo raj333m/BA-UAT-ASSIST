@@ -50,7 +50,7 @@ export default function Aanya({ page, message, next, ask, sugg = [], acts = [], 
   const askOpenRef = useRef(false); askOpenRef.current = askOpen;
   useEffect(() => { if (Date.now() < hold.current || askOpenRef.current) return; setReply(''); setAnswered(false); }, [message, ask?.q]);
   useEffect(() => {
-    const first = () => { setHeard(true); if (interacted.current) return; interacted.current = true; if (voiceRef.current && !quietRef.current) sayRef.current(shownRef.current); };
+    const first = () => { setTimeout(() => setHeard(true), 400); if (interacted.current) return; interacted.current = true; if (voiceRef.current && !quietRef.current) sayRef.current(shownRef.current); };
     window.addEventListener('pointerdown', first, { once: true }); return () => window.removeEventListener('pointerdown', first);
   }, []);
   const shownRef = useRef(shown); shownRef.current = shown; const sayRef = useRef(say); sayRef.current = say;
@@ -80,13 +80,14 @@ export default function Aanya({ page, message, next, ask, sugg = [], acts = [], 
     return bs > 0 ? best : null;
   }, [ask, answered, message, next]);
 
-  const hear = useCallback(async (raw: string) => {
+  const hear = useCallback(async (raw: string, asQuestion = false) => {
     const text = raw.trim(); if (!text) return; interacted.current = true; setHeard(true);
     setYou(text); setInterim('');
     const r = understand(text); const k = faq(text);
     const act = (x: NonNullable<typeof r>) => { hold.current = x.keep ? Date.now() + 14000 : 0; setReply(x.say || 'Done.'); if (x.run) setTimeout(() => { try { x.run!(); } catch {} }, 500); };
-    const question = /\?|^(what|why|how|when|where|which|who|can|could|is|are|does|do|will|should|explain|tell)\b/i.test(text);
-    if (r && r.run && !(question && k && k.score >= 3)) { act(r); return; }
+    const question = asQuestion || /\?|^(what|why|how|when|where|which|who|can|could|is|are|does|do|will|should|explain|tell)\b/i.test(text);
+    if (r && r.run && !asQuestion && !(question && k && k.score >= 3)) { act(r); return; }
+    if (asQuestion && k) { hold.current = Date.now() + 20000; setReply(k.answer); return; }
     if (ai) {
       setThinking(true); setReply('Let me think…');
       try {
@@ -145,7 +146,7 @@ export default function Aanya({ page, message, next, ask, sugg = [], acts = [], 
             <button type="button" className={'aa-askmic' + (listening ? ' on' : '')} aria-label={listening ? 'Stop listening' : 'Ask by voice'} onClick={askByVoice}><MicIcon size={14} /></button>
             <button type="submit" aria-label="Send question" disabled={!askText.trim()}>➤</button>
           </form>
-          <div className="aa-qs">{QUESTIONS.map((q) => <button key={q} type="button" onClick={() => { hush(); hear(q); }}>{q}</button>)}</div>
+          <div className="aa-qs">{(QS[page] || QS.home).map((q) => <button key={q} type="button" onClick={() => { hush(); hear(q, true); }}>{q}</button>)}</div>
         </>}
       </div>
       <div className="aa-figure">
@@ -153,7 +154,7 @@ export default function Aanya({ page, message, next, ask, sugg = [], acts = [], 
         <div className="aa-side l">{!quiet && (pending
           ? <><span className="aa-head">Your answer</span>{ask!.opts.map((o, k) => <button key={o.label} type="button" className="ans" style={{ animationDelay: k * 0.5 + 's' }} onClick={() => { interacted.current = true; hush(); hear(o.label); }}>{o.label}</button>)}</>
           : sugg.filter((c) => !c.trim().endsWith('?')).length > 0 && <><span className="aa-head">Try</span>{sugg.filter((c) => !c.trim().endsWith('?')).slice(0, 3).map((c, k) => <button key={c} type="button" style={{ animationDelay: k * 0.7 + 's' }} onClick={() => hear(c)}>{c}</button>)}</>)}</div>
-        {!quiet && <div className="aa-side r"><span className="aa-head">Ask me</span>{QUESTIONS.slice(0, 3).map((q, i) => <button key={q} type="button" style={{ animationDelay: 0.35 + i * 0.7 + 's' }} onClick={() => { interacted.current = true; setHeard(true); hush(); hear(q); }}>{q}</button>)}</div>}
+        {!quiet && <div className="aa-side r"><span className="aa-head">Ask me</span>{(QS[page] || QS.home).map((q, i) => <button key={q} type="button" style={{ animationDelay: 0.35 + i * 0.7 + 's' }} onClick={() => { interacted.current = true; setHeard(true); hush(); hear(q, true); }}>{q}</button>)}</div>}
         <button type="button" onClick={toggleQuiet} className={'aa-btn ' + (hello || pose === 'namaste' ? 'namaste' : 'idle') + (talkingNow ? ' talking' : '')} aria-label={quiet ? 'Resume Aanya' : 'Pause Aanya'} title={quiet ? 'Tap to resume' : 'Tap me to pause'} dangerouslySetInnerHTML={{ __html: AANYA_SVG }} />
         <div className="aa-controls">
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
@@ -166,7 +167,16 @@ export default function Aanya({ page, message, next, ask, sugg = [], acts = [], 
     </aside>
   );
 }
-const QUESTIONS = ['What does this app do?', 'Is my data safe?', 'What is A minus B?', 'Which files do I need?'];
+// Quick questions that fit each page
+const QS: Record<string, string[]> = {
+  home: ['What does this app do?', 'Is my data safe?', 'What is A minus B?'],
+  hld: ['What is an HLD?', 'Which formats can I upload?', "I don't have an HLD"],
+  tests: ['What does rule ready mean?', 'Can I upload my own test cases?', 'How do I edit a test case?'],
+  data: ['Which columns do I need?', 'How many records can I compare?', 'What if my file is rejected?'],
+  summary: ['What does the verdict mean?', 'What is reconciliation?', 'What is B minus A?'],
+  details: ['Why is a value not as expected?', 'What does not covered mean?', 'How do I export the pack?'],
+  feedback: ['Why give feedback?', 'Is my feedback stored?', 'How do I test another change?'],
+};
 const CSS = `
 .aanya{position:fixed;z-index:50;right:20px;top:96px;width:356px;display:flex;gap:10px;align-items:flex-start;pointer-events:none}
 .aanya *{pointer-events:auto}
