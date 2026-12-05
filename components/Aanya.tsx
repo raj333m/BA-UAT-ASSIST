@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AANYA_SVG, AANYA_CSS } from './art/aanya.svg';
 import { MicIcon } from './Mic';
 import { hush, listenOnce, speak, SpeechRec, stopListening } from '@/lib/client/voice';
+import { faq } from '@/lib/client/faq';
 
 export type Act = { id: string; label: string; w: string[]; say: string | ((t: string, raw: string) => string); run?: (t: string, raw: string) => void };
 export type Ask = { q: string; opts: { label: string; say: string; run?: () => void }[] } | null;
@@ -18,7 +19,7 @@ export default function Aanya({ page, message, next, ask, sugg = [], acts = [], 
   const [reply, setReply] = useState(''); const [you, setYou] = useState('');
   const [listening, setListening] = useState(false); const [interim, setInterim] = useState(''); const [convo, setConvo] = useState(false);
   const [thinking, setThinking] = useState(false); const [ai, setAi] = useState(false); const [answered, setAnswered] = useState(false);
-  const [typed, setTyped] = useState(''); const [hello, setHello] = useState(true);
+  const [typed, setTyped] = useState(''); const [hello, setHello] = useState(true); const [askText, setAskText] = useState('');
   const hold = useRef(0); const convoRef = useRef(false); const empty = useRef(0); const interacted = useRef(false);
   const actsRef = useRef(acts); actsRef.current = acts; const ctxRef = useRef(context); ctxRef.current = context;
   const quietRef = useRef(quiet); quietRef.current = quiet; const voiceRef = useRef(voice); voiceRef.current = voice;
@@ -61,7 +62,7 @@ export default function Aanya({ page, message, next, ask, sugg = [], acts = [], 
     for (const a of actsRef.current) { const sc = score(a.w, 0.5); if (sc > bs) { bs = sc; best = { say: typeof a.say === 'function' ? '' : a.say, run: () => a.run?.(t, raw), keep: !a.run }; (best as any)._a = a; } }
     if (ask && !answered) ask.opts.forEach((o) => { const ws = o.label.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(' ').filter((w) => w.length > 1); const sc = ws.length && ws.every((w) => hit(w)) ? 2.2 : 0; if (sc > bs) { bs = sc; best = { say: o.say, run: () => { setAnswered(true); o.run?.(); }, keep: true }; } });
     const B: [string[], string, (() => void)?][] = [
-      [['hello', 'hi ', 'hey', 'namaste', 'good morning', 'good afternoon', 'good evening'], greet() + '! I am Aanya. ' + (next || 'Tell me what you would like to do.')],
+      [['hello', 'hi ', 'hey', 'namaste', 'good morning', 'good afternoon', 'good evening'], greet() + '! Namaste, I am Aanya. Thank you for visiting BA Tester Assist. Ask me anything about the app, or ' + (next ? next.charAt(0).toLowerCase() + next.slice(1) : 'tell me what you would like to do.')],
       [['who are you', 'your name', 'are you real', 'are you ai'], 'I am Aanya, your UAT assistant. I read your design document, draft the test cases, compare your BAU and post-change files and explain every difference. Just talk to me.'],
       [['what can you do', 'help', 'how does this work', 'how does it work', 'what is this app'], 'Three inputs, three outputs. You give me the High-Level Design, the BAU file and the post-change file. I give you test cases, a summary and a detailed A versus B analysis, ready to export. ' + (next || '')],
       [['what next', 'whats next', 'what should i do', 'guide me', 'what now', 'next step'], message + ' ' + (next || '')],
@@ -81,8 +82,10 @@ export default function Aanya({ page, message, next, ask, sugg = [], acts = [], 
   const hear = useCallback(async (raw: string) => {
     const text = raw.trim(); if (!text) return; interacted.current = true;
     setYou(text); setInterim('');
-    const r = understand(text);
-    if (r) { hold.current = r.keep ? Date.now() + 14000 : 0; setReply(r.say || 'Done.'); if (r.run) setTimeout(() => { try { r.run!(); } catch {} }, 500); return; }
+    const r = understand(text); const k = faq(text);
+    const act = (x: NonNullable<typeof r>) => { hold.current = x.keep ? Date.now() + 14000 : 0; setReply(x.say || 'Done.'); if (x.run) setTimeout(() => { try { x.run!(); } catch {} }, 500); };
+    const question = /\?|^(what|why|how|when|where|which|who|can|could|is|are|does|do|will|should|explain|tell)\b/i.test(text);
+    if (r && r.run && !(question && k && k.score >= 3)) { act(r); return; }
     if (ai) {
       setThinking(true); setReply('Let me think…');
       try {
@@ -92,16 +95,19 @@ export default function Aanya({ page, message, next, ask, sugg = [], acts = [], 
       } catch {}
       setThinking(false);
     }
+    if (k) { hold.current = Date.now() + 20000; setReply(k.answer); return; }
+    if (r) { act(r); return; }
     hold.current = Date.now() + 14000;
-    setReply(`I heard "${text}", but I am not sure what you need. ` + (sugg.length ? 'Try ' + sugg.slice(0, 3).map((x) => '"' + x + '"').join(', ') + '.' : 'Ask me what to do next.'));
+    setReply(`I heard "${text}". I can answer questions about this app, UAT, your test cases, the files, the results and data security. Try asking: what does this app do, or is my data safe?`);
   }, [understand, ai, page, sugg]);
   useEffect(() => { (window as any).__aanyaHear = hear; }, [hear]);
 
   const listen = useCallback(async () => {
-    if (!SpeechRec()) { setReply('Voice is not supported in this browser. Chrome or Edge works best. Meanwhile, tap a suggestion below.'); convoRef.current = false; setConvo(false); return; }
+    if (!SpeechRec()) { setReply('Voice listening is not available in this browser. Please open the site in Chrome or Edge, or simply type your question in the box below.'); convoRef.current = false; setConvo(false); return; }
     setListening(true); setInterim('');
     const r = await listenOnce((t) => setInterim(t));
     setListening(false);
+    if (r.error === 'network' || r.error === 'start') { convoRef.current = false; setConvo(false); setReply('Voice listening is not available in this browser. Please open the site in Chrome or Edge, or simply type your question in the box below.'); return; }
     if (r.error === 'not-allowed' || r.error === 'service-not-allowed' || r.error === 'audio-capture') { convoRef.current = false; setConvo(false); setReply('I cannot reach your microphone. Allow the microphone for this site, or tap a suggestion below.'); return; }
     if (r.text) { empty.current = 0; hear(r.text); return; }
     empty.current++;
@@ -129,13 +135,17 @@ export default function Aanya({ page, message, next, ask, sugg = [], acts = [], 
         <span className="aa-msg">{quiet ? 'Paused. Tap me to resume.' : typed}{thinking && <span className="aa-dots">…</span>}</span>
         {listening && <span className="aa-hear"><i className="aa-wave" />{interim ? '“' + interim + '…”' : 'I am listening…'}</span>}
         {!reply && !pending && next && !quiet && <span className="aa-next">{next}</span>}
+        <form className="aa-ask" onSubmit={(e) => { e.preventDefault(); const v = askText.trim(); if (!v) return; setAskText(''); if (quiet) { setQuiet(false); lsSet('bauat.quiet', '0'); } hush(); hear(v); }}>
+          <input aria-label="Ask Aanya a question" placeholder="Ask Aanya anything…" value={askText} onChange={(e) => setAskText(e.target.value)} />
+          <button type="submit" aria-label="Send" disabled={!askText.trim()}>➤</button>
+        </form>
       </div>
       <div className="aa-figure">
         <button type="button" onClick={toggleQuiet} className={'aa-btn ' + (hello || pose === 'namaste' ? 'namaste' : 'idle') + (talkingNow ? ' talking' : '')} aria-label={quiet ? 'Resume Aanya' : 'Pause Aanya'} title={quiet ? 'Tap to resume' : 'Tap me to pause'} dangerouslySetInnerHTML={{ __html: AANYA_SVG }} />
         <div className="aa-controls">
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
             <button type="button" className={'aa-talk' + (listening ? ' on' : '')} onClick={talk}><MicIcon size={14} />{listening ? 'Listening… tap to stop' : convo ? 'Hands-free on' : 'Tap to talk'}</button>
-            <button type="button" className={'aa-voice' + (voice ? '' : ' off')} onClick={toggleVoice} aria-pressed={!voice} aria-label={voice ? 'Mute Aanya' : 'Unmute Aanya'}>{voice ? '🔊 Mute' : '🔇 Unmute'}</button>
+            <button type="button" className={'aa-voice' + (voice ? '' : ' off')} data-i={voice ? '🔊' : '🔇'} onClick={toggleVoice} aria-pressed={!voice} aria-label={voice ? 'Mute Aanya' : 'Unmute Aanya'}>{voice ? '🔊 Mute' : '🔇 Unmute'}</button>
           </div>
           <span className="aa-hint">{quiet ? 'Tap me to resume' : voice ? 'Tap me to pause' : 'Voice is off · text only'}{ai ? ' · AI on' : ''}</span>
           {!quiet && chips.length > 0 && (<div className="aa-sugg"><span className="aa-head">{pending ? 'Say or tap your answer' : 'Try saying'}</span>{chips.map((c) => <button key={c} type="button" onClick={() => hear(c)}>“{c}”</button>)}</div>)}
@@ -145,7 +155,7 @@ export default function Aanya({ page, message, next, ask, sugg = [], acts = [], 
   );
 }
 const CSS = `
-.aanya{position:fixed;z-index:50;right:24px;top:96px;width:356px;display:flex;gap:10px;align-items:flex-start;pointer-events:none}
+.aanya{position:fixed;z-index:50;right:20px;top:96px;width:356px;display:flex;gap:10px;align-items:flex-start;pointer-events:none}
 .aanya *{pointer-events:auto}
 .aa-bubble{flex:1;min-width:0;margin-top:40px;background:#fff;border-radius:18px 4px 18px 18px;box-shadow:0 14px 34px rgba(17,27,33,.16);padding:14px 16px;display:flex;flex-direction:column;gap:7px;max-height:300px;overflow-y:auto;overflow-x:hidden}
 .aa-you{align-self:flex-end;max-width:100%;font-size:12px;color:var(--brown);background:var(--soft);border-radius:12px 12px 2px 12px;padding:5px 9px}
@@ -153,15 +163,26 @@ const CSS = `
 .aa-hear{display:flex;align-items:center;gap:6px;font-size:12.5px;font-style:italic;color:var(--deep)}
 .aa-wave{display:inline-block;width:3px;height:10px;border-radius:2px;background:var(--accent);animation:wave .7s ease-in-out infinite}
 .aa-dots{animation:blink 1s step-end infinite}
-.aa-figure{width:130px;align-items:center;display:flex;flex-direction:column;align-items:center;gap:8px}
+.aa-ask{display:flex;gap:6px;margin-top:2px;position:sticky;bottom:-4px;background:#fff;padding:4px 0 2px}.aa-ask input{flex:1;min-width:0;border:1px solid var(--line);border-radius:999px;padding:8px 12px;font-size:13px;background:var(--soft2,#FFF7ED);color:var(--ink)}.aa-ask input:focus{outline:2px solid var(--accent);outline-offset:1px}.aa-ask button{flex:none;width:34px;height:34px;border-radius:999px;border:0;background:var(--accent);color:#fff;font-size:14px}.aa-ask button:disabled{opacity:.4}
+.aa-figure{width:150px;flex:none;align-items:center;display:flex;flex-direction:column;align-items:center;gap:8px}
 .aa-btn{border:0;padding:0;background:transparent}
-.aa-controls{display:flex;flex-direction:column;align-items:center;gap:6px;width:210px;margin-right:0}
+.aa-controls{display:flex;flex-direction:column;align-items:center;gap:6px;width:150px}
 .aa-talk{display:inline-flex;align-items:center;gap:6px;border:0;border-radius:999px;background:var(--accent);color:#fff;font-weight:800;font-size:13px;padding:8px 12px;white-space:nowrap}
 .aa-talk.on{background:var(--ink);animation:halo 1.6s ease-in-out infinite}
 .aa-voice{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:999px;padding:7px 11px;font-size:12.5px;font-weight:800;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,.08)}.aa-voice.off{background:var(--ink);color:#fff;border-color:var(--ink)}
-.aa-hint{font-size:11.5px;font-weight:600;color:var(--muted);background:rgba(255,255,255,.8);border-radius:999px;padding:3px 8px}
-.aa-sugg{display:flex;flex-direction:column;align-items:center;gap:5px;width:210px}
+.aa-hint{text-align:center;font-size:11.5px;font-weight:600;color:var(--muted);background:rgba(255,255,255,.8);border-radius:999px;padding:3px 8px}
+.aa-sugg{display:flex;flex-direction:column;align-items:center;gap:5px;width:150px}
 .aa-head{font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--brown)}
-.aa-sugg button{max-width:210px;border:1px solid var(--line);background:#fff;color:var(--brown);border-radius:999px;padding:5px 11px;font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-@media (max-width:1099px){.aanya{top:auto;bottom:12px;right:12px;left:12px;width:auto;align-items:flex-end}.aa-bubble{margin:0;max-height:140px}.aa-figure{width:110px}.aa-btn svg{width:70px;height:134px}.aa-sugg,.aa-hint{display:none}.aa-controls{width:110px;transform:none}}
+.aa-sugg button{max-width:150px;border:1px solid var(--line);background:#fff;color:var(--brown);border-radius:999px;padding:5px 11px;font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:1099px){
+.aanya{top:auto;bottom:10px;left:10px;right:10px;width:auto;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-radius:20px;box-shadow:0 12px 30px rgba(17,27,33,.16);padding:8px 10px;max-width:760px;margin:0 auto}
+.aa-figure{display:contents}
+.aa-btn{order:1;flex:none;width:58px;height:84px;overflow:hidden;border-radius:14px;background:var(--soft)}
+.aa-btn svg{width:58px!important;height:111px!important;margin-top:2px}
+.aa-bubble{order:2;margin:0;box-shadow:none;padding:4px 2px;max-height:132px;border-radius:0;background:transparent}
+.aa-msg{font-size:13.5px}.aa-next{font-size:12px}
+.aa-controls{order:3;width:auto;flex:none}
+.aa-sugg,.aa-hint{display:none}
+}
+@media (max-width:560px){.aa-talk,.aa-voice{font-size:0;gap:0;padding:9px;width:40px;height:40px;justify-content:center}.aa-talk svg{width:16px;height:16px}.aa-voice::before{font-size:16px;content:attr(data-i)}.aa-btn{width:48px;height:72px}.aa-btn svg{width:48px!important;height:92px!important}.aa-bubble{max-height:124px}}
 `;

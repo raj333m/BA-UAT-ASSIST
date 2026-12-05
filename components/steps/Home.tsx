@@ -35,12 +35,18 @@ export default function Home(s: Shared) {
   const [agree, setAgree] = useState(false); const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
   const dict = useDictation();
   const st = STORY[beat]; const [security, setSecurity] = useState(false);
+  // Browsers only let a site speak after the visitor touches the page. On that first touch, Aanya
+  // starts again from her namaste so the visitor hears her greeting, thank-you and story in order.
+  useEffect(() => {
+    const first = (e: Event) => { const el = e.target as HTMLElement; if (el.closest('.sheet, .aa-ask, .acbox, .aa-voice')) return; setSecurity(false); setBeat(0); };
+    window.addEventListener('pointerdown', first, { once: true, capture: true }); return () => window.removeEventListener('pointerdown', first, { capture: true });
+  }, []);
   const set = (k: string, v: string) => setF((x) => ({ ...x, [k]: v }));
   const mic = (k: string, kind: string) => dict.start(k, (t) => set(k, norm(kind, t)));
   const need = (list: [string, string][]) => list.filter(([k]) => !f[k]).map(([, l]) => l);
 
   const register = async (agreed = agree) => {
-    const miss = need([['name', 'name'], ['email', 'email'], ['phone', 'WhatsApp number'], ['pin', '4-digit PIN']]);
+    const miss = need([['name', 'name'], ['email', 'email'], ['phone', 'WhatsApp number']]);
     if (miss.length) { setErr('Please add your ' + miss.join(', ') + '.'); return 'I still need your ' + miss.join(', ') + '. Just say it, or tap the mic in the field.'; }
     if (!agreed) { setErr('Please tick the consent.'); return 'Say I agree to accept the consent, then register me.'; }
     setBusy(true); setErr('');
@@ -51,7 +57,7 @@ export default function Home(s: Shared) {
     return 'You are registered, ' + r.user.name.split(' ')[0] + '! Now upload your HLD.';
   };
   const signIn = async () => {
-    if (!f.phone || !f.pin) { setErr('Add your WhatsApp number and PIN.'); return 'Tell me your ' + (!f.phone ? 'WhatsApp number' : 'PIN') + ', then say sign me in.'; }
+    if (!f.phone || !f.email) { setErr('Add your WhatsApp number and email.'); return 'Tell me your ' + (!f.phone ? 'WhatsApp number' : 'email') + ', then say sign me in.'; }
     setBusy(true); setErr('');
     const r = await fetch('/api/signin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(f) }).then((x) => x.json()).catch(() => ({ ok: false, error: 'Network error. Try again.' }));
     setBusy(false);
@@ -61,22 +67,22 @@ export default function Home(s: Shared) {
   };
 
   useEffect(() => {
-    const fill = { id: 'fill', label: 'Fill in registration details from what the user said', w: ['my name', 'name is', 'call me', 'email', 'whatsapp', 'phone', 'mobile', 'number is', 'pin', 'experience', 'years'],
-      say: (_t: string, raw: string) => { if (!sheet) setSheet('reg'); const got = fillFrom(raw); setF((x) => ({ ...x, ...got })); const keys = Object.keys(got); const nice: F = { name: 'name', email: 'email', phone: 'WhatsApp number', pin: 'PIN', exTot: 'total experience', exBa: 'BA experience', exSql: 'SQL experience', exReg: 'regulatory experience' };
-        const merged = { ...f, ...got }; const left = [['name', 'name'], ['email', 'email'], ['phone', 'WhatsApp number'], ['pin', 'PIN']].filter(([k]) => !merged[k]).map(([, l]) => l);
+    const fill = { id: 'fill', label: 'Fill in registration details from what the user said', w: ['my name', 'name is', 'call me', 'email', 'whatsapp', 'phone', 'mobile', 'number is', ],
+      say: (_t: string, raw: string) => { if (!sheet) setSheet('reg'); const got = fillFrom(raw); setF((x) => ({ ...x, ...got })); const keys = Object.keys(got); const nice: F = { name: 'name', email: 'email', phone: 'WhatsApp number',  };
+        const merged = { ...f, ...got }; const left = [['name', 'name'], ['email', 'email'], ['phone', 'WhatsApp number']].filter(([k]) => !merged[k]).map(([, l]) => l);
         return keys.length ? 'Got your ' + keys.map((k) => nice[k]).join(', ') + '. ' + (sheet === 'in' ? 'Say sign me in.' : left.length ? 'Now tell me your ' + left[0] + '.' : 'Say I agree, then register me.') : 'Tell me like this: my name is Priya Sharma, my email is priya at gmail dot com.'; } };
     const acts = [
       fill,
-      { id: 'open_register', label: 'Open registration', w: ['sign up', 'register', 'new user', 'create account', 'get started', 'join'], say: 'Lovely! No typing needed. Tell me your name, email, WhatsApp number and a 4-digit PIN.', run: () => { setSheet('reg'); setErr(''); } },
+      { id: 'open_register', label: 'Open registration', w: ['sign up', 'register', 'new user', 'create account', 'get started', 'join'], say: 'Lovely! No typing needed. Tell me your name, email and WhatsApp number.', run: () => { setSheet('reg'); setErr(''); } },
       { id: 'agree', label: 'Tick the consent', w: ['i agree', 'agree', 'accept', 'consent'], say: 'Consent ticked. Say register me to finish.', run: () => setAgree(true) },
       { id: 'register', label: 'Submit registration', w: ['register me', 'submit', 'create my account', 'finish registration', 'i agree register'],
-        say: (t: string) => { if (!sheet) { setSheet('reg'); return 'Lovely! No typing needed. Tell me your name, email, WhatsApp number and a 4-digit PIN.'; } const miss = need([['name', 'name'], ['email', 'email'], ['phone', 'WhatsApp number'], ['pin', '4-digit PIN']]); if (miss.length) return 'Almost there. I still need your ' + miss.join(', ') + '. Just say it, or tap the mic in the field.'; if (!agree && !/agree|accept|consent/.test(t)) return 'Say I agree to accept the consent, then register me.'; return 'Registering you now.'; },
-        run: (t: string) => { if (!sheet) return; const miss = need([['name', 'name'], ['email', 'email'], ['phone', 'WhatsApp number'], ['pin', '4-digit PIN']]); const ag = agree || /agree|accept|consent/.test(t); if (miss.length || !ag) return; setAgree(true); register(true); } },
-      { id: 'sign_in', label: 'Sign in', w: ['sign in', 'signin', 'log in', 'login', 'existing user', 'sign me in'], say: () => (sheet !== 'in' ? 'Sure. Tell me your WhatsApp number and PIN.' : !f.phone || !f.pin ? 'Tell me your ' + (!f.phone ? 'WhatsApp number' : 'PIN') + ', then say sign me in.' : 'Signing you in.'), run: () => { if (sheet !== 'in') { setSheet('in'); setErr(''); } else if (f.phone && f.pin) signIn(); } },
+        say: (t: string) => { if (!sheet) { setSheet('reg'); return 'Lovely! No typing needed. Tell me your name, email and WhatsApp number.'; } const miss = need([['name', 'name'], ['email', 'email'], ['phone', 'WhatsApp number']]); if (miss.length) return 'Almost there. I still need your ' + miss.join(', ') + '. Just say it, or tap the mic in the field.'; if (!agree && !/agree|accept|consent/.test(t)) return 'Say I agree to accept the consent, then register me.'; return 'Registering you now.'; },
+        run: (t: string) => { if (!sheet) return; const miss = need([['name', 'name'], ['email', 'email'], ['phone', 'WhatsApp number']]); const ag = agree || /agree|accept|consent/.test(t); if (miss.length || !ag) return; setAgree(true); register(true); } },
+      { id: 'sign_in', label: 'Sign in', w: ['sign in', 'signin', 'log in', 'login', 'existing user', 'sign me in'], say: () => (sheet !== 'in' ? 'Sure. Tell me your WhatsApp number and email.' : !f.phone || !f.email ? 'Tell me your ' + (!f.phone ? 'WhatsApp number' : 'email') + ', then say sign me in.' : 'Signing you in.'), run: () => { if (sheet !== 'in') { setSheet('in'); setErr(''); } else if (f.phone && f.email) signIn(); } },
       { id: 'close', label: 'Close the form', w: ['close', 'cancel'], say: 'Closed.', run: () => setSheet('') },
     ];
-    s.guide(sheet === 'reg' ? { message: 'No typing needed. Just tell me your details. For example: my name is Priya Sharma, my email is priya at gmail dot com, my WhatsApp is 98765 43210, PIN 4321.', next: 'Or tap the mic inside any field. Then say I agree, and register me.', sugg: ['my name is Priya Sharma', 'my email is priya at gmail dot com', 'I agree, register me'], acts }
-      : sheet === 'in' ? { message: 'Welcome back! Tell me your WhatsApp number and PIN, then say sign me in.', next: 'Or tap the mic inside a field.', sugg: ['my WhatsApp is 98765 43210', 'my PIN is 4321', 'sign me in'], acts }
+    s.guide(sheet === 'reg' ? { message: 'No typing needed. Just tell me your details. For example: my name is Priya Sharma, my email is priya at gmail dot com, and my WhatsApp is 98765 43210.', next: 'Or tap the mic inside any field. Then say I agree, and register me.', sugg: ['my name is Priya Sharma', 'my email is priya at gmail dot com', 'I agree, register me'], acts }
+      : sheet === 'in' ? { message: 'Welcome back! Tell me your WhatsApp number and email, then say sign me in.', next: 'Or tap the mic inside a field.', sugg: ['my WhatsApp is 98765 43210', 'my email is priya at gmail dot com', 'sign me in'], acts }
       : security ? { message: SECURITY, next: 'Ready? Tap Register free, or just say register me.', sugg: ['register me', 'sign in', 'what does the app do?'], acts, context: { topic: 'data security' } }
       : { message: st.say(), pose: st.pose || '', next: beat >= 4 ? 'Tap Register free, or just say register me.' : '', sugg: ['register me', 'sign in', 'is my data safe?'], acts, onDone: () => setBeat((b) => Math.min(STORY.length - 1, b + 1)) });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -92,21 +98,23 @@ export default function Home(s: Shared) {
           <button className="btn" onClick={() => { setSheet('reg'); setErr(''); }}>Register free</button>
           <button className="btn ghost" onClick={() => { setSheet('in'); setErr(''); }}>Sign in</button>
         </div>
-        <button type="button" className="card floatcard" onClick={() => setSecurity(true)} style={{ textAlign: 'left', maxWidth: 560, width: '100%', border: '2px solid #BBF7D0', cursor: 'pointer', padding: '14px 18px' }}>
-          <div className="row" style={{ gap: 10, marginBottom: 8 }}><span style={{ width: 34, height: 34, borderRadius: 12, background: '#DCFCE7', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}><span className="lockjig">🔒</span></span><b style={{ fontSize: 16 }}>Worried about data security? Don&apos;t be.</b></div>
-          <div style={{ display: 'grid', gap: 5, fontSize: 14, color: '#334155' }}>
-            <span>✓ Your files and results are never stored, by the app or the AI.</span>
-            <span>✓ You get the analysis, summary and detailed, to download as CSV, Excel, PDF or Word.</span>
-            <span>✓ Only your registration details and feedback are kept. Nothing else.</span>
-          </div>
-        </button>
       </section>
-      <section className="card rise" aria-label="What Aanya does" style={{ padding: 0, overflow: 'hidden', position: 'relative', height: 330 }}>
+      <section aria-label="What Aanya does" className="card rise scenebox" style={{ padding: 0, overflow: 'hidden', position: 'relative' }}>
         {SCENES.map((svg, i) => <div key={i} style={{ position: 'absolute', inset: 0, opacity: st.scene === i ? 1 : 0, transition: 'opacity .6s' }} dangerouslySetInnerHTML={{ __html: svg }} />)}
       </section>
       <section className="kpis rise">
         {[['📝', 'Test cases drafted from your HLD'], ['🔍', 'BAU vs post-change compared'], ['📊', 'Summary dashboard'], ['🧾', 'Detailed A − B, B − A and why']].map(([i, t]) => <div key={t} className="kpi"><b>{i}</b><span>{t}</span></div>)}
       </section>
+      <div className="rise" style={{ display: 'flex', justifyContent: 'center', padding: '6px 0 4px' }}>
+        <button type="button" className="card acbox" onClick={() => setSecurity(true)} style={{ textAlign: 'left', maxWidth: 620, width: '100%', margin: '0 auto', cursor: 'pointer' }}><i className="acl" aria-hidden="true" /><i className="acr" aria-hidden="true" />
+            <div className="row" style={{ gap: 10, marginBottom: 8 }}><span style={{ width: 34, height: 34, borderRadius: 12, background: '#DCFCE7', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}><span className="lockjig">🔒</span></span><b style={{ fontSize: 16 }}>Worried about data security? Don&apos;t be.</b></div>
+            <div style={{ display: 'grid', gap: 5, fontSize: 14, color: '#334155' }}>
+              <span>✓ Your files and results are never stored, by the app or the AI.</span>
+              <span>✓ You get the analysis, summary and detailed, to download as CSV, Excel, PDF or Word.</span>
+              <span>✓ Only your registration details and feedback are kept. Nothing else.</span>
+            </div>
+          </button>
+      </div>
 
       {sheet && (
         <div className="sheet-back" onClick={(e) => { if (e.target === e.currentTarget) setSheet(''); }}>
@@ -114,24 +122,17 @@ export default function Home(s: Shared) {
             <div className="row spread"><h2 style={{ fontSize: 26 }}>{sheet === 'reg' ? 'Register free' : 'Welcome back'}</h2><button className="chip" onClick={() => setSheet('')} aria-label="Close">✕</button></div>
             <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--brown)', background: 'var(--soft)', borderRadius: 12, padding: '9px 12px' }}>🎤 No typing needed. Tap the mic in a field, or tell Aanya everything at once.</div>
             {dict.msg && <span className="err">{dict.msg}</span>}
-            {sheet === 'reg' && <>
-              <span className="label">Full name</span><VoiceInput label="Full name" value={f.name || ''} onChange={(v) => set('name', v)} onMic={() => mic('name', 'name')} listening={dict.on === 'name'} placeholder="As you'd like Aanya to call you" />
-              <span className="label">Email</span><VoiceInput label="Email" type="email" inputMode="email" value={f.email || ''} onChange={(v) => set('email', v)} onMic={() => mic('email', 'email')} listening={dict.on === 'email'} placeholder="you@example.com" />
-            </>}
+            {sheet === 'reg' && <><span className="label">Full name</span><VoiceInput label="Full name" value={f.name || ''} onChange={(v) => set('name', v)} onMic={() => mic('name', 'name')} listening={dict.on === 'name'} placeholder="As you'd like Aanya to call you" /></>}
+            <span className="label">Email</span><VoiceInput label="Email" type="email" inputMode="email" value={f.email || ''} onChange={(v) => set('email', v)} onMic={() => mic('email', 'email')} listening={dict.on === 'email'} placeholder="you@example.com" />
             <span className="label">WhatsApp number</span>
             <div className="row" style={{ flexWrap: 'nowrap' }}>
               <select className="input" aria-label="Country code" style={{ width: 110, paddingRight: 8 }} value={f.cc} onChange={(e) => set('cc', e.target.value)}>{CODES.map(([c, fl]) => <option key={c} value={c}>{fl} {c}</option>)}</select>
               <VoiceInput label="WhatsApp number" type="tel" inputMode="tel" value={f.phone || ''} onChange={(v) => set('phone', v.replace(/[^\d ]/g, ''))} onMic={() => mic('phone', 'phone')} listening={dict.on === 'phone'} placeholder="98765 43210" />
             </div>
-            <span className="label">4-digit PIN</span><VoiceInput label="PIN" type="password" inputMode="numeric" value={f.pin || ''} onChange={(v) => set('pin', v.replace(/\D/g, '').slice(0, 4))} onMic={() => mic('pin', 'pin')} listening={dict.on === 'pin'} placeholder="••••" />
-            {sheet === 'reg' && <>
-              <span className="label">Experience in years (optional)</span>
-              <div className="grid2">{[['exTot', 'Total'], ['exBa', 'Business analysis'], ['exSql', 'SQL'], ['exReg', 'Regulatory reporting']].map(([k, l]) => <VoiceInput key={k} label={l + ' experience'} inputMode="numeric" value={f[k] || ''} onChange={(v) => set(k, v.replace(/\D/g, '').slice(0, 2))} onMic={() => mic(k, 'num')} listening={dict.on === k} placeholder={l} />)}</div>
-              <label className="row" style={{ alignItems: 'flex-start', gap: 10, fontSize: 13.5, color: 'var(--muted)', flexWrap: 'nowrap' }}><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} style={{ marginTop: 3, width: 18, height: 18 }} />I agree that only my registration details (name, email, WhatsApp, experience) are stored and visible to the admin. My files and results are never stored. I&apos;ll only upload dummy or masked UAT data.</label>
-            </>}
+            {sheet === 'reg' && <label className="row" style={{ alignItems: 'flex-start', gap: 10, fontSize: 13.5, color: 'var(--muted)', flexWrap: 'nowrap' }}><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} style={{ marginTop: 3, width: 18, height: 18, flex: 'none' }} />I agree that only my name, email and WhatsApp number are kept. My files and results are never stored.</label>}
             {err && <span className="err" role="alert">{err}</span>}
             <button className="btn" disabled={busy} onClick={() => (sheet === 'reg' ? register() : signIn())}>{busy ? 'Please wait…' : sheet === 'reg' ? 'Register & test my first change' : 'Sign in'}</button>
-            {sheet === 'in' ? <span className="note">Forgot your PIN? Message the admin and it will be reset. New here? <a href="#" onClick={(e) => { e.preventDefault(); setSheet('reg'); }}>Register free</a></span> : <span className="note">Already registered? <a href="#" onClick={(e) => { e.preventDefault(); setSheet('in'); }}>Sign in</a></span>}
+            {sheet === 'in' ? <span className="note">Use the WhatsApp number and email you registered with. New here? <a href="#" onClick={(e) => { e.preventDefault(); setSheet('reg'); }}>Register free</a></span> : <span className="note">Already registered? <a href="#" onClick={(e) => { e.preventDefault(); setSheet('in'); }}>Sign in</a></span>}
           </div>
         </div>
       )}

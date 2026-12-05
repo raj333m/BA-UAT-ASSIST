@@ -12,6 +12,8 @@ const ruleErr = (t: TestCase, L?: Layout) => { try { compile(t.when || 'true', L
 const NUM: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
 
 export default function Tests(s: Shared) {
+  // Older browsers cannot size a text box to its content: grow each one to fit its text.
+  useEffect(() => { if (typeof CSS !== 'undefined' && CSS.supports('field-sizing', 'content')) return; document.querySelectorAll<HTMLTextAreaElement>('textarea.grow').forEach((el) => { el.style.height = 'auto'; el.style.height = el.scrollHeight + 2 + 'px'; }); });
   const d = s.draft!; const tests = d.tests; const L = layoutById(d.layout); const ruleE = (t: TestCase) => ruleErr(t, L);
   const [q, setQ] = useState(''); const [tf, setTf] = useState<'all' | 'on' | 'off' | 'ba' | 'bad'>('all'); const [open, setOpen] = useState<string>('');
   const [busy, setBusy] = useState(''); const dict = useDictation(); const up = useRef<HTMLInputElement>(null);
@@ -84,7 +86,7 @@ export default function Tests(s: Shared) {
       </div>
       {d.vars.length > 0 && <div className="card rise row" style={{ padding: 16 }}>✨ <span>Impacted variables:</span>{d.vars.map((v) => <span key={v} className="pill soft mono">{v}</span>)}</div>}
       <div className="row rise">
-        <span className="field" style={{ maxWidth: 340 }}><input className="input" type="search" aria-label="Search test cases" placeholder="Search test cases, or tap the mic" value={q} onChange={(e) => setQ(e.target.value)} />
+        <span className="field searchbox"><input className="input" type="search" aria-label="Search test cases" placeholder="Search test cases, or tap the mic" value={q} onChange={(e) => setQ(e.target.value)} />
           <button type="button" className={'mic' + (dict.on === 'q' ? ' on' : '')} aria-label="Say what to search for" onClick={() => dict.start('q', (t) => setQ(t.replace(/[.]+$/, '')))}><MicIcon /></button></span>
         {([['all', 'All ' + tests.length], ['on', 'Approved ' + approved.length], ['off', 'Unticked ' + (tests.length - approved.length)], ['ba', 'Added by you'], ['bad', 'Need a rule ' + bad.length]] as const).map(([k, l]) => <button key={k} className="chip" aria-pressed={tf === k} onClick={() => setTf(k)}>{l}</button>)}
         <button className="btn ghost small" style={{ marginLeft: 'auto', borderColor: 'var(--good)', color: 'var(--goodInk)' }} onClick={() => setTests(tests.map((t) => ({ ...t, approved: true })))}>✓ Approve all</button>
@@ -94,17 +96,17 @@ export default function Tests(s: Shared) {
       <section style={{ display: 'grid', gap: 12 }}>
         {shown.map((t) => { const e = ruleE(t); const on = t.approved !== false; return (
           <div key={t.id} className="card" style={{ padding: 16, border: '1px solid ' + (e && on ? 'var(--bad)' : 'var(--line)'), opacity: on ? 1 : 0.6, display: 'grid', gap: 10 }}>
-            <div className="row" style={{ flexWrap: 'nowrap', alignItems: 'flex-start' }}>
+            <div className="tcard">
               <input type="checkbox" aria-label={'Approve ' + t.id} checked={on} onChange={(x) => upd(t.id, { approved: x.target.checked })} style={{ width: 22, height: 22, marginTop: 22, accentColor: 'var(--accent)' }} />
-              <div style={{ width: 96, flex: 'none', marginTop: 14 }}><b style={{ fontSize: 17 }}>{t.id}</b><div style={{ fontSize: 11, fontWeight: 700, color: 'var(--deep)' }}>{t.source}</div></div>
-              <div style={{ flex: 1, display: 'grid', gridTemplateColumns: 'repeat(3,minmax(0,1fr))', gap: 8 }}>
+              <div className="tcard-id"><b style={{ fontSize: 17 }}>{t.id}</b><div style={{ fontSize: 11, fontWeight: 700, color: 'var(--deep)' }}>{t.source}</div></div>
+              <div className="tcard-fields">
                 {FIELDS.map(([k, l]) => (<label key={k} style={{ display: 'grid', gap: 4, gridColumn: k === 'scenario' ? '1 / -1' : undefined }}><span className="label" style={{ fontSize: 10.5 }}>{l}</span>
-                  <span className="field"><input className={'input' + (k === 'field' ? ' mono' : '')} style={{ minHeight: 40, fontSize: 13.5, paddingRight: 40 }} value={String(t[k] ?? '')} onChange={(x) => upd(t.id, { [k]: x.target.value } as Partial<TestCase>)} />
+                  <span className="field"><textarea rows={1} className={'input grow' + (k === 'field' ? ' mono' : '')} value={String(t[k] ?? '')} onChange={(x) => upd(t.id, { [k]: x.target.value } as Partial<TestCase>)} />
                   <button type="button" className={'mic' + (dict.on === t.id + k ? ' on' : '')} style={{ width: 28, height: 28 }} aria-label={'Dictate ' + t.id + ' ' + l} onClick={() => dict.start(t.id + k, (v) => upd(t.id, { [k]: k === 'field' ? v.toLowerCase().replace(/\s+/g, '_') : norm('text', v) } as Partial<TestCase>))}><MicIcon size={13} /></button></span></label>))}
               </div>
-              <button className="chip" style={{ marginTop: 18, color: 'var(--badInk)', borderColor: '#FECDD3' }} aria-label={'Delete ' + t.id} onClick={() => del(t.id)}>🗑</button>
+              <button className="chip tcard-del" style={{ color: 'var(--badInk)', borderColor: '#FECDD3' }} aria-label={'Delete ' + t.id} onClick={() => del(t.id)}>🗑</button>
             </div>
-            <div className="row" style={{ paddingLeft: 130 }}>
+            <div className="row tcard-foot">
               <button className="chip" onClick={() => setOpen(open === t.id ? '' : t.id)}>{open === t.id ? '▾' : '▸'} Rule</button>
               {e ? <span className="pill bad">{e.length > 80 ? e.slice(0, 80) + '…' : e}</span> : <span className="pill good">Rule ready</span>}
               {e && <button className="chip" onClick={() => writeRules([t.id])}>✨ Ask Aanya to write it</button>}

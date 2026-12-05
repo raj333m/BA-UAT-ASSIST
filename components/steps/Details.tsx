@@ -72,12 +72,12 @@ export default function Details(s: Shared) {
           <select className="input" aria-label="Filter by test case" style={{ width: 170, minHeight: 38, paddingRight: 10 }} value={tc} onChange={(e) => { setTc(e.target.value); setPg(0); }}><option value="all">All test cases</option>{r.tc.map((x) => <option key={x.id} value={x.id}>{x.id}</option>)}</select>
         </div>
         <div className="card" style={{ padding: 0, overflow: 'auto' }}>
-          <table className="table"><thead><tr><th>Account · field</th><th>A (BAU) → B (post-change)</th><th>Test case</th><th>Result and why</th></tr></thead>
+          <table className="table resp"><thead><tr><th>Account · field</th><th>A (BAU) → B (post-change)</th><th>Test case</th><th>Result and why</th></tr></thead>
             <tbody>{view.map((c, i) => (<tr key={c[0] + c[1] + i} style={{ background: c[5] === 'u' ? '#FFFBFB' : undefined }}>
-              <td><b>{c[0]}</b><div className="mono" style={{ fontSize: 12.5, color: 'var(--muted)' }}>{c[1]}</div></td>
-              <td className="mono" style={{ whiteSpace: 'nowrap' }}><span style={{ color: 'var(--faint)', textDecoration: c[2] !== c[3] ? 'line-through' : undefined }}>{c[2] || '∅'}</span> <b style={{ color: 'var(--deep)' }}>→</b> <b>{c[3] || '∅'}</b></td>
-              <td style={{ fontWeight: 700, fontSize: 13 }}>{c[4] || '—'}</td>
-              <td><span className={'pill ' + (c[5] === 'u' ? 'bad' : c[5] === 'e' ? 'good' : 'grey')}>{LBL[c[5]]}</span><div style={{ fontSize: 13.5, marginTop: 6, color: c[5] === 'u' ? 'var(--badInk)' : '#3B4A54', lineHeight: 1.5 }}>{c[6]}</div></td>
+              <td data-l="Account · field"><b>{c[0]}</b><div className="mono" style={{ fontSize: 12.5, color: 'var(--muted)' }}>{c[1]}</div></td>
+              <td data-l="A → B" className="mono ab"><span style={{ color: 'var(--faint)', textDecoration: c[2] !== c[3] ? 'line-through' : undefined }}>{c[2] || '∅'}</span> <b style={{ color: 'var(--deep)' }}>→</b> <b>{c[3] || '∅'}</b></td>
+              <td data-l="Test case" style={{ fontWeight: 700, fontSize: 13 }}>{c[4] || '—'}</td>
+              <td data-l="Result"><span className={'pill ' + (c[5] === 'u' ? 'bad' : c[5] === 'e' ? 'good' : 'grey')}>{LBL[c[5]]}</span><div style={{ fontSize: 13.5, marginTop: 6, color: c[5] === 'u' ? 'var(--badInk)' : '#3B4A54', lineHeight: 1.5 }}>{c[6]}</div></td>
             </tr>))}</tbody></table>
           {!view.length && <p className="note" style={{ padding: 20 }}>No changes match. Clear the search or filters.</p>}
           <div className="row spread" style={{ padding: '12px 16px', background: 'var(--soft2)' }}>

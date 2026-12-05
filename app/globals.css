@@ -8,7 +8,7 @@ a{color:var(--deep)}
 .mono{font-family:"JetBrains Mono",ui-monospace,Consolas,monospace}
 .shell{min-height:100vh;display:flex;flex-direction:column}
 .withAanya{padding-right:0}@media (min-width:1100px){.withAanya{padding-right:380px}}
-main.page{width:100%;max-width:1040px;margin:0 auto;padding:28px 28px 120px;display:flex;flex-direction:column;gap:22px}
+main.page{width:100%;max-width:1040px;margin:0 auto;padding:28px 28px 170px;display:flex;flex-direction:column;gap:22px}
 /* header */
 .top{position:sticky;top:0;z-index:40;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
 .top-in{display:flex;align-items:center;gap:16px;padding:12px 28px}
@@ -65,3 +65,68 @@ main.page{width:100%;max-width:1040px;margin:0 auto;padding:28px 28px 120px;disp
 @keyframes jumble{0%{opacity:0;transform:translate(var(--dx),var(--dy)) rotate(var(--r)) scale(1.6);filter:blur(3px)}9%{opacity:1;transform:scale(1.08);filter:none}13%{transform:none}86%{opacity:1;transform:none}88%{opacity:.2}90%{opacity:1}92%,100%{opacity:0;transform:scale(.96)}}
 @media (prefers-reduced-motion:reduce){.jl,.rise,.floatcard,.lockjig,.mic.on{animation:none}}
 @media (min-width:1100px){.withAanya>.top{margin-right:-380px!important}}
+
+@media (max-width:1099px){main.page{padding-bottom:150px}}@media (max-width:560px){main.page{padding:20px 16px 130px}}
+
+/* ---- layout polish: no clipping, no overlap, every screen size ---- */
+.toast{top:84px;bottom:auto;max-width:min(560px,calc(100vw - 32px));text-align:center}
+.brandname{white-space:nowrap}
+.kpis.k3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.scenebox{aspect-ratio:640/300;max-height:330px;width:100%}
+.tcrow{display:grid;grid-template-columns:64px minmax(0,1fr) 110px 84px;gap:12px;align-items:center}
+.tc-res{justify-self:end}
+.fieldrow{display:grid;grid-template-columns:minmax(120px,220px) minmax(0,1fr) 70px;gap:12px;align-items:center}
+.table.resp td.ab{white-space:nowrap}
+.searchbox{flex:1 1 260px;max-width:360px}
+.tcard{display:grid;grid-template-columns:22px 92px minmax(0,1fr) 40px;gap:12px;align-items:start}
+.tcard>input[type=checkbox]{margin-top:22px}
+.tcard-id{margin-top:14px}
+.tcard-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.tcard-del{margin-top:18px}
+.tcard-foot{padding-left:126px}
+textarea.input.grow{field-sizing:content;resize:none;min-height:40px;padding:10px 40px 10px 12px;font-size:13.5px;line-height:1.4;overflow:hidden;font-family:inherit}
+textarea.input.grow.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+.field .mic{align-self:flex-start;margin-top:6px}
+@media (max-width:900px){.kpis.k3{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:720px){
+ .tcard{grid-template-columns:22px minmax(0,1fr) 40px}
+ .tcard-id{margin-top:0;display:flex;gap:8px;align-items:baseline}
+ .tcard>input[type=checkbox]{margin-top:0}.tcard-del{margin-top:0}
+ .tcard-fields{grid-column:1 / -1;grid-template-columns:1fr}
+ .tcard-fields>label{grid-column:auto!important}
+ .tcard-foot{padding-left:0}
+ .tcrow{grid-template-columns:54px minmax(0,1fr) auto;row-gap:4px}
+ .tc-main{grid-column:1 / -1;order:3}.tc-n{justify-self:end}
+ .fieldrow{grid-template-columns:minmax(0,1fr) 60px}.fieldrow .bar{grid-column:1 / -1;order:3}
+ .table.resp thead{display:none}
+ .table.resp,.table.resp tbody,.table.resp tr,.table.resp td{display:block;width:100%}
+ .table.resp tr{padding:12px 14px;border-top:1px solid var(--soft)}
+ .table.resp td{border:0;padding:3px 0}
+ .table.resp td.ab{white-space:normal;word-break:break-all}
+ .table.resp td[data-l]::before{content:attr(data-l);display:block;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--brown);font-weight:800;font-family:Inter,sans-serif}
+ .table.resp td:first-child::before{display:none}
+ .searchbox{max-width:none;flex-basis:100%}
+}
+@media (max-width:560px){
+ .top-in{padding:10px 14px;gap:10px}
+ .brand{font-size:17px;gap:8px}.logo{width:32px;height:32px}
+ .userchip,.seglbl{display:none}
+ .seg button{padding:6px 9px}
+ .logout{padding:9px 10px}
+ .kpis.k3{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .kpi b{font-size:24px}
+}
+.notice{display:none}.notice.on{display:flex;justify-content:center;margin:-8px 0 -6px}.notice span{background:var(--ink);color:#fff;font-weight:600;font-size:14px;padding:9px 16px;border-radius:999px;box-shadow:0 8px 20px rgba(0,0,0,.15);animation:ab-pop .3s ease-out both;max-width:100%;text-align:center}
+
+/* security box: an AC-current wave runs round its edge */
+.acbox{position:relative;border:0!important;padding:20px 24px!important;background:#fff;box-shadow:0 0 0 1px #BBF7D0,0 14px 34px rgba(22,163,74,.14);animation:acglow 2.4s ease-in-out infinite;overflow:hidden}
+.acbox::before,.acbox::after{content:"";position:absolute;left:0;right:0;height:12px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='12' viewBox='0 0 40 12'%3E%3Cpath d='M0 6 Q10 -2 20 6 T40 6' fill='none' stroke='%2316A34A' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E") repeat-x;pointer-events:none}
+.acbox::before{top:0;animation:acflow 1.1s linear infinite}
+.acbox::after{bottom:0;animation:acflow 1.1s linear infinite reverse}
+.acbox>.acl,.acbox>.acr{position:absolute;top:0;bottom:0;width:12px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='40' viewBox='0 0 12 40'%3E%3Cpath d='M6 0 Q-2 10 6 20 T6 40' fill='none' stroke='%2316A34A' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E") repeat-y;pointer-events:none}
+.acbox>.acl{left:0;animation:acflowv 1.1s linear infinite reverse}.acbox>.acr{right:0;animation:acflowv 1.1s linear infinite}
+@keyframes acflow{from{background-position-x:0}to{background-position-x:40px}}
+@keyframes acflowv{from{background-position-y:0}to{background-position-y:40px}}
+@keyframes acglow{0%,100%{box-shadow:0 0 0 1px #BBF7D0,0 14px 34px rgba(22,163,74,.12)}50%{box-shadow:0 0 0 2px #4ADE80,0 14px 40px rgba(22,163,74,.28)}}
+.acbox:hover{transform:translateY(-2px)}
+@media (prefers-reduced-motion:reduce){.acbox,.acbox::before,.acbox::after,.acbox>.acl,.acbox>.acr{animation:none}}

@@ -38,20 +38,20 @@ export default function Summary(s: Shared) {
           <span className="sub">{pass} of {r.tc.length} test cases pass · {fmt(r.accountsNotAsExpected)} account{r.accountsNotAsExpected === 1 ? '' : 's'} not as expected</span></div>
         <button className="btn" onClick={() => s.go('details')}>See detailed analysis →</button>
       </section>
-      <section className="kpis rise">
+      <section className="kpis k3 rise">
         {[[fmt(r.recordsA), 'BAU records (A)', 'var(--accent)'], [fmt(r.recordsB), 'post-change records (B)', 'var(--accent2)'], [fmt(r.valuesChanged), 'values changed', 'var(--accent)'], [fmt(r.counts.e), 'as expected', 'var(--good)'], [fmt(r.counts.u), 'not as expected', 'var(--bad)'], [fmt(r.aMinusB.length) + ' / ' + fmt(r.bMinusA.length), 'A − B / B − A', '#64748B']].map(([v, k, c]) => <div key={k} className="kpi" style={{ borderTopColor: c }}><b>{v}</b><span>{k}</span></div>)}
       </section>
       <section className="card rise" style={{ display: 'grid', gap: 12 }}>
         <b style={{ fontSize: 18 }}>Test cases</b>
         {r.tc.map((t) => { const tc = tests.find((x) => x.id === t.id); const pct = t.checked ? Math.round(((t.checked - t.failed) / t.checked) * 1000) / 10 : 100; return (
-          <div key={t.id} style={{ display: 'grid', gridTemplateColumns: '70px 1fr 120px 90px', gap: 12, alignItems: 'center' }}>
-            <b>{t.id}</b><div><div style={{ fontSize: 14, fontWeight: 600 }}>{tc?.scenario}</div><div className="bar" style={{ marginTop: 6 }}><i style={{ width: pct + '%', background: t.pass ? 'var(--good)' : 'var(--bad)' }} /></div></div>
-            <span className="note">{fmt(t.checked - t.failed)} / {fmt(t.checked)}</span><span className={'pill ' + (t.pass ? 'good' : 'bad')}>{t.pass ? 'Pass' : 'Fail ' + fmt(t.failed)}</span>
+          <div key={t.id} className="tcrow">
+            <b className="tc-id">{t.id}</b><div className="tc-main"><div style={{ fontSize: 14, fontWeight: 600 }}>{tc?.scenario}</div><div className="bar" style={{ marginTop: 6 }}><i style={{ width: pct + '%', background: t.pass ? 'var(--good)' : 'var(--bad)' }} /></div></div>
+            <span className="note tc-n">{fmt(t.checked - t.failed)} / {fmt(t.checked)}</span><span className={'tc-res pill ' + (t.pass ? 'good' : 'bad')}>{t.pass ? 'Pass' : 'Fail ' + fmt(t.failed)}</span>
           </div>); })}
       </section>
       {fields.length > 0 && <section className="card rise" style={{ display: 'grid', gap: 10 }}>
         <b style={{ fontSize: 18 }}>Where the values changed</b>
-        {fields.slice(0, 10).map(([f, n]) => <div key={f} style={{ display: 'grid', gridTemplateColumns: '220px 1fr 90px', gap: 12, alignItems: 'center' }}><span className="mono" style={{ fontSize: 13 }}>{f}</span><div className="bar"><i style={{ width: (n / maxF) * 100 + '%' }} /></div><span className="note">{fmt(n)}</span></div>)}
+        {fields.slice(0, 10).map(([f, n]) => <div key={f} className="fieldrow"><span className="mono" style={{ fontSize: 13 }}>{f}</span><div className="bar"><i style={{ width: (n / maxF) * 100 + '%' }} /></div><span className="note">{fmt(n)}</span></div>)}
       </section>}
       <div className="row spread"><button className="btn ghost small" onClick={() => s.go('data')}>← Data</button><button className="btn" onClick={() => s.go('details')}>Detailed analysis →</button></div>
     </>

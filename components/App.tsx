@@ -63,21 +63,20 @@ export default function App() {
         <div className="top-in">
           <button type="button" className="brand" onClick={() => go(user ? 'hld' : 'home')} aria-label="BA Tester Assist home">
             <span className="logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z" /><path d="M8.5 12l2.5 2.5 4.5-5" /></svg></span>
-            <span>BA Tester <b>Assist</b></span>
+            <span className="brandname">BA Tester <b>Assist</b></span>
           </button>
           <div className="top-right">
             {user && <span className="userchip">Hi, {user.name.split(' ')[0]}</span>}
             <div className="seg" role="group" aria-label="Theme">
-              <button type="button" aria-pressed={theme === 'sunset'} onClick={() => setTheme('sunset')}>☀️ Sunset</button>
-              <button type="button" aria-pressed={theme === 'green'} onClick={() => setTheme('green')}><span className="dot" />Green</button>
+              <button type="button" aria-pressed={theme === 'sunset'} aria-label="Sunset theme" onClick={() => setTheme('sunset')}>☀️<span className="seglbl"> Sunset</span></button>
+              <button type="button" aria-pressed={theme === 'green'} onClick={() => setTheme('green')}><span className="dot" /><span className="seglbl">Green</span></button>
             </div>
-            {user && <button type="button" className="logout" onClick={logout}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="M16 17l5-5-5-5" /><path d="M21 12H9" /></svg>Log out</button>}
+            {user && <button type="button" className="logout" aria-label="Log out" onClick={logout}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="M16 17l5-5-5-5" /><path d="M21 12H9" /></svg><span className="seglbl">Log out</span></button>}
           </div>
         </div>
       </header>
-      <main className="page" key={cur}><Screen {...shared} /></main>
+      <main className="page" key={cur}><div role="status" aria-live="polite" className={'notice' + (toastT ? ' on' : '')}>{toastT && <span>✓ {toastT}</span>}</div><Screen {...shared} /></main>
       <Aanya page={cur} message={g.message} next={g.next} ask={g.ask} sugg={g.sugg} acts={[...(g.acts || []), ...common]} context={g.context} pose={g.pose} onDone={g.onDone} />
-      {toastT && <div className="toast" role="status">{toastT}</div>}
     </div>
   );
 }
