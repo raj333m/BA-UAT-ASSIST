@@ -1,4 +1,5 @@
 // Builds the downloads in the browser. Nothing is uploaded or stored.
+import { volumeRows, dimRows, sumRows } from '@/components/steps/Recon';
 import type { CompareResult, TestCase } from '../engine/types.ts';
 export type Pack = { cr: string; title: string; user: string; result: CompareResult; tests: TestCase[]; fileA: string; fileB: string; hld?: { name: string; text: string } | null };
 const fmt = (n: number) => n.toLocaleString('en-IN');
@@ -42,15 +43,17 @@ export const TABS: [string, string][] = [
   ['HLD', 'The High-Level Design the test cases were written from.'],
   ['Test cases', 'Every approved test case, how many accounts it checked, and whether it passed.'],
   ['Summary', 'The go-live verdict and the key numbers at a glance.'],
+  ['Reconciliation', 'Pre vs post: total accounts, A − B, B − A, accounts by status and product, and balance totals.'],
   ['Detailed', 'Every changed or failing value: account, field, before, after, test case and why.'],
   ['Governance', 'Who prepared it, who reviews and approves, by when, and the sign-off checklist.'],
 ];
+export const basis = (p: Pack) => `Based only on the HLD (${p.hld?.name || 'test cases entered by the analyst'}), the pre-change file (${p.fileA}) and the post-change file (${p.fileB}), checked against the 2007 specification layout. No other data was used.`;
 export function governance(p: Pack) {
   const r = p.result; const today = nowIST(); const due = addWorkingDays(today, 5);
   const approved = p.tests.filter((t) => t.approved !== false).length; const failed = r.tc.filter((t) => !t.pass).length;
   const details: [string, string][] = [
     ['Change', `${p.cr} ${p.title}`.trim() || 'Not given'], ['Prepared by', p.user || 'Not given'], ['Prepared on', stamp() + ' IST'],
-    ['Prepared with', 'BA Tester Assist (files read in the browser only, never stored)'],
+    ['Prepared with', 'BA Tester Assist (files read in the browser only, never stored)'], ['Basis of analysis', basis(p)],
     ['Reviewer (business)', ''], ['Approver (go-live)', ''], ['Approval due by', dmy(due) + ' (5 working days)'],
     ['Current status', 'Draft: awaiting business review'], ['Decision', 'Approve / Approve with conditions / Reject'], ['Sign-off date', ''],
   ];
@@ -60,6 +63,7 @@ export function governance(p: Pack) {
     ['Test cases drafted and approved', `${approved} approved`, 'Done', 'BA'],
     ['Pre-change (BAU) file passed the format check', `${p.fileA} · ${fmt(r.recordsA)} records`, 'Done', 'BA'],
     ['Post-change file passed the format check', `${p.fileB} · ${fmt(r.recordsB)} records`, 'Done', 'BA'],
+    ['Volume reconciliation agrees (both + A − B = pre, both + B − A = post)', `${fmt(r.recordsA)} pre · ${fmt(r.recordsB)} post`, r.both + r.aMinusB.length === r.recordsA && r.both + r.bMinusA.length === r.recordsB ? 'Done' : 'Pending', 'BA'],
     ['All approved test cases executed', `${r.tc.length} of ${r.tc.length}`, 'Done', 'BA'],
     ['Failed test cases investigated and defects raised', failed ? `${failed} failed` : 'None failed', s(failed > 0), 'BA / Development'],
     ['Accounts only in one file (A − B, B − A) explained', `${fmt(r.aMinusB.length)} / ${fmt(r.bMinusA.length)}`, s(r.aMinusB.length + r.bMinusA.length > 0), 'BA'],
@@ -70,11 +74,19 @@ export function governance(p: Pack) {
   ];
   return { details, checklist, due };
 }
+export function reconBlocks(p: Pack): { title: string; rows: string[][] }[] {
+  const r = p.result; const out = [{ title: 'Volume reconciliation', rows: volumeRows(r) as string[][] }];
+  if (r.recon?.sums.length) out.push({ title: 'Balance totals', rows: sumRows(r) });
+  for (const d of r.recon?.dims || []) out.push({ title: `${d.label} (${d.field})`, rows: dimRows(d.rows) });
+  return out;
+}
+const RECON_HEAD = ['', 'Pre-change (A)', 'Post-change (B)', 'Difference'];
 const fieldCounts = (p: Pack) => Object.entries(p.result.changes.reduce((m, c) => ((m[c[1]] = (m[c[1]] || 0) + 1), m), {} as Record<string, number>)).sort((a, b) => b[1] - a[1]);
 const hldLines = (p: Pack) => (p.hld?.text || '').split(/\r?\n/).map((x) => x.trim()).filter(Boolean).flatMap((x) => (x.length > 30000 ? x.match(/[\s\S]{1,30000}/g)! : [x]));
 // only real section headings ("1. Purpose", "3.2 Business rules") are styled as headings
 const isHeading = (x: string) => x.length < 80 && /^\d+(\.\d+)*\.?\s+[A-Z(]/.test(x) && !/[.;,]$/.test(x);
 
+const col4 = (d: string) => d !== '' && d !== '0' && d !== '0.00';
 export async function exportXlsx(p: Pack) {
   const ExcelJS = (await import('exceljs')).default;
   const wb = new ExcelJS.Workbook(); wb.creator = p.user || 'BA Tester Assist'; wb.created = new Date(); wb.title = `${p.cr} UAT review pack`;
@@ -106,6 +118,7 @@ export async function exportXlsx(p: Pack) {
   TABS.forEach(([t, d], i) => { const rr = ix.getRow(7 + i); rr.values = [i + 1, { text: t, hyperlink: `#'${t}'!A1` }, d]; rr.getCell(2).font = font({ bold: true, color: { argb: 'FF' + BRAND }, underline: true }); rr.eachCell((c: any) => { c.border = box; c.alignment = { vertical: 'middle', wrapText: true }; }); rr.height = 22; });
   const n0 = 7 + TABS.length + 1;
   ix.mergeCells(n0, 1, n0, 3); ix.getCell(n0, 1).value = 'How to read this pack: start with the Summary for the answer, use Detailed to see each difference and why, then complete the Governance tab for sign-off.'; ix.getCell(n0, 1).font = font({ size: 10, color: { argb: 'FF' + MUTED } }); ix.getCell(n0, 1).alignment = { wrapText: true }; ix.getRow(n0).height = 32;
+  ix.mergeCells(n0 + 2, 1, n0 + 2, 3); ix.getCell(n0 + 2, 1).value = basis(p); ix.getCell(n0 + 2, 1).font = font({ size: 10, bold: true, color: { argb: 'FF' + INK } }); ix.getCell(n0 + 2, 1).alignment = { wrapText: true }; ix.getRow(n0 + 2).height = 30;
   ix.mergeCells(n0 + 1, 1, n0 + 1, 3); ix.getCell(n0 + 1, 1).value = 'Data handling: the files were read only in the analyst\'s browser. Nothing was uploaded to or stored by BA Tester Assist.'; ix.getCell(n0 + 1, 1).font = font({ size: 10, color: { argb: 'FF' + MUTED } });
 
   // 2. HLD
@@ -132,7 +145,21 @@ export async function exportXlsx(p: Pack) {
   sm.getCell(fr, 4).value = 'Where the values changed'; sm.getCell(fr, 4).font = font({ bold: true, color: { argb: 'FFFFFFFF' } }); sm.getCell(fr, 4).fill = fill(INK); sm.getCell(fr, 5).value = 'Values'; sm.getCell(fr, 5).font = font({ bold: true, color: { argb: 'FFFFFFFF' } }); sm.getCell(fr, 5).fill = fill(INK);
   fc.forEach(([f, n], i) => { sm.getCell(fr + 1 + i, 4).value = f; sm.getCell(fr + 1 + i, 4).font = font({ name: 'Consolas', size: 10 }); sm.getCell(fr + 1 + i, 5).value = n; sm.getCell(fr + 1 + i, 5).numFmt = '#,##0'; [4, 5].forEach((c) => (sm.getCell(fr + 1 + i, c).border = box)); });
 
-  // 5. Detailed
+  // 5. Reconciliation
+  const rc = sheet('Reconciliation', [44, 20, 20, 16], false); title(rc, 'Reconciliation', sub + ' · pre-change vs post-change', 4); back(rc, 3, 4);
+  let rn = 5;
+  for (const blk of reconBlocks(p)) {
+    rc.mergeCells(rn, 1, rn, 4); const tcell = rc.getCell(rn, 1); tcell.value = blk.title; tcell.font = font({ bold: true, size: 13, color: { argb: 'FF' + BRAND } }); rn++;
+    head(rc, rn, RECON_HEAD); rn++;
+    blk.rows.forEach((row, i) => { const rr = rc.getRow(rn); rr.values = row; rr.eachCell({ includeEmpty: true }, (c: any, col: number) => { if (col > 4) return; c.border = box; c.font = font({ size: 10, bold: col === 1 }); c.alignment = { horizontal: col === 1 ? 'left' : 'right' }; if (i % 2) c.fill = fill(SOFT); });
+      const d = String(row[3] || ''); if (col4(d)) { rr.getCell(4).font = font({ size: 10, bold: true, color: { argb: 'FF' + BAD_INK } }); }
+      [2, 3].forEach((c) => { const v = String(row[c - 1]); if (v.startsWith('✓')) { rr.getCell(c).fill = fill(GOOD); rr.getCell(c).font = font({ size: 10, bold: true, color: { argb: 'FF' + GOOD_INK } }); } if (v.startsWith('✗')) { rr.getCell(c).fill = fill(BAD); rr.getCell(c).font = font({ size: 10, bold: true, color: { argb: 'FF' + BAD_INK } }); } });
+      rn++; });
+    rn += 1;
+  }
+  rc.getCell(rn, 1).value = 'A difference is expected only where the HLD changes that field or adds or removes accounts. Any other difference needs an explanation before sign-off.'; rc.mergeCells(rn, 1, rn, 4); rc.getCell(rn, 1).font = font({ size: 9, italic: true, color: { argb: 'FF' + MUTED } }); rc.getCell(rn, 1).alignment = { wrapText: true }; rc.getRow(rn).height = 28;
+
+  // 6. Detailed
   const dt = sheet('Detailed', [18, 22, 20, 20, 16, 22, 70]); title(dt, 'Detailed analysis', sub + ' · every changed or failing value', 7); back(dt, 3, 7);
   head(dt, 5, ['Account', 'Field', 'BAU value (A)', 'Post-change value (B)', 'Test case', 'Result', 'Why']);
   // problems first, so the reviewer sees what needs attention at the top
@@ -155,7 +182,7 @@ export async function exportXlsx(p: Pack) {
   ] } as any);
   dt.views = [{ state: 'frozen', ySplit: 5, showGridLines: false }]; dt.autoFilter = { from: { row: 5, column: 1 }, to: { row: last, column: 7 } };
 
-  // 6. Governance
+  // 7. Governance
   const g = governance(p); const gv = sheet('Governance', [5, 50, 34, 16, 20, 16, 36]); title(gv, 'Governance and sign-off', sub, 7); back(gv, 3, 7);
   head(gv, 5, ['', 'Item', 'Detail']); gv.mergeCells(5, 3, 5, 7);
   g.details.forEach(([k, val], i) => { const rn = 6 + i; gv.mergeCells(rn, 3, rn, 7); const a1 = gv.getCell(rn, 2); a1.value = k; a1.font = font({ bold: true }); const b1 = gv.getCell(rn, 3); b1.value = val; b1.font = font(val ? {} : { color: { argb: 'FF' + MUTED } });
@@ -182,14 +209,14 @@ export async function exportPdf(p: Pack) {
   const { jsPDF } = await import('jspdf'); const auto = (await import('jspdf-autotable')).default;
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' }); const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight();
   // the PDF's built-in font has no true minus sign or tick marks: print plain equivalents
-  const plain = (t: unknown): unknown => (typeof t === 'string' ? t.replace(/[−–]/g, '-').replace(/[✔✖✓]/g, '') : Array.isArray(t) ? t.map(plain) : t);
+  const plain = (t: unknown): unknown => (typeof t === 'string' ? t.replace(/[−–]/g, '-').replace(/✓ /g, '').replace(/✗ /g, '').replace(/[✔✖✓✗]/g, '') : Array.isArray(t) ? t.map(plain) : t);
   const t0 = doc.text.bind(doc); (doc as any).text = (t: any, ...rest: any[]) => (t0 as any)(plain(t), ...rest);
   const r = p.result; const fit = r.verdict === 'fit'; const pass = r.tc.filter((t) => t.pass).length; const g = governance(p);
   const orange: [number, number, number] = [234, 88, 12], ink: [number, number, number] = [17, 27, 33];
   const section = (n: number, t: string, first = false) => { if (!first) doc.addPage(); doc.setFillColor(...orange); doc.rect(0, 0, W, 46, 'F'); doc.setTextColor(255, 255, 255); doc.setFontSize(17); doc.setFont('helvetica', 'bold'); doc.text(`${n}. ${t}`, 36, 30); doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.text(`${p.cr} ${p.title}`.trim(), W - 36, 30, { align: 'right' }); doc.setTextColor(...ink); };
   const opts = { theme: 'grid' as const, styles: { fontSize: 8.5, cellPadding: 4, textColor: ink, lineColor: [254, 215, 170] as [number, number, number] }, headStyles: { fillColor: ink, textColor: 255 }, alternateRowStyles: { fillColor: [255, 247, 237] as [number, number, number] }, margin: { left: 36, right: 36, top: 60 } };
   // 1 Index
-  section(1, 'UAT review pack', true); doc.setFontSize(10); doc.setTextColor(100, 116, 139); doc.text(`Prepared ${stamp()} IST${p.user ? ' by ' + p.user : ''}`, 36, 66);
+  section(1, 'UAT review pack', true); doc.setFontSize(10); doc.setTextColor(100, 116, 139); doc.text(`Prepared ${stamp()} IST${p.user ? ' by ' + p.user : ''}`, 36, 66); doc.setFontSize(8.5); doc.text(doc.splitTextToSize(basis(p), W - 72), 36, H - 40); doc.setFontSize(10);
   doc.setFillColor(...(fit ? [220, 252, 231] : [255, 228, 230]) as [number, number, number]); doc.roundedRect(36, 78, W - 72, 40, 6, 6, 'F'); doc.setFontSize(14); doc.setFont('helvetica', 'bold'); doc.setTextColor(...(fit ? [22, 101, 52] : [159, 18, 57]) as [number, number, number]);
   doc.text(`${fit ? 'Fit for go-live' : 'Not fit for go-live yet'}  ·  ${pass} of ${r.tc.length} test cases pass  ·  ${fmt(r.accountsNotAsExpected)} accounts not as expected`, 50, 103); doc.setFont('helvetica', 'normal'); doc.setTextColor(...ink);
   auto(doc, { ...opts, startY: 136, head: [['#', 'Section', 'What it shows']], body: TABS.map(([t, d], i) => [String(i + 1), t === 'Index' ? 'Index' : t, d]), columnStyles: { 0: { cellWidth: 26 }, 1: { cellWidth: 110, fontStyle: 'bold' } } });
@@ -201,12 +228,18 @@ export async function exportPdf(p: Pack) {
   section(3, 'Test cases and results'); auto(doc, { ...opts, startY: 60, head: [TC_HEAD.slice(0, 8)], body: tcRows(p).map((rw) => rw.slice(0, 8)), didParseCell: (d: any) => { if (d.section === 'body' && d.column.index === 7) { const ok = d.cell.raw === 'Pass'; d.cell.styles.fillColor = ok ? [220, 252, 231] : [255, 228, 230]; d.cell.styles.textColor = ok ? [22, 101, 52] : [159, 18, 57]; d.cell.styles.fontStyle = 'bold'; } } });
   // 4 Summary
   section(4, 'Summary'); auto(doc, { ...opts, startY: 60, head: [['Measure', 'Value']], body: summaryLines(p), columnStyles: { 0: { cellWidth: 220, fontStyle: 'bold' } } });
-  // 5 Detailed
-  section(5, 'Detailed analysis'); const bad = chRows(p, true); const extra = [...r.aMinusB.map((x) => [x, '(whole account)', 'present', 'missing', '', 'Only in BAU (A − B)', '']), ...r.bMinusA.map((x) => [x, '(whole account)', 'missing', 'present', '', 'Only in post-change (B − A)', ''])];
+  // 5 Reconciliation
+  section(5, 'Reconciliation'); let ry = 60;
+  for (const blk of reconBlocks(p)) { if (ry > H - 120) { doc.addPage(); ry = 50; } doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor(...orange); doc.text(String(blk.title), 36, ry + 10); doc.setFont('helvetica', 'normal'); doc.setTextColor(...ink);
+    auto(doc, { ...opts, startY: ry + 16, head: [RECON_HEAD], body: blk.rows, tableWidth: 520, columnStyles: { 0: { cellWidth: 220, fontStyle: 'bold' }, 1: { halign: 'right' }, 2: { halign: 'right' }, 3: { halign: 'right' } },
+      didParseCell: (d: any) => { if (d.section === 'body') { const v = String(d.cell.raw || ''); if (v.startsWith('✓')) { d.cell.styles.fillColor = [220, 252, 231]; d.cell.styles.textColor = [22, 101, 52]; d.cell.styles.fontStyle = 'bold'; } if (v.startsWith('✗')) { d.cell.styles.fillColor = [255, 228, 230]; d.cell.styles.textColor = [159, 18, 57]; d.cell.styles.fontStyle = 'bold'; } if (d.column.index === 3 && col4(v)) { d.cell.styles.textColor = [159, 18, 57]; d.cell.styles.fontStyle = 'bold'; } } } });
+    ry = (doc as any).lastAutoTable.finalY + 18; }
+  // 6 Detailed
+  section(6, 'Detailed analysis'); const bad = chRows(p, true); const extra = [...r.aMinusB.map((x) => [x, '(whole account)', 'present', 'missing', '', 'Only in BAU (A − B)', '']), ...r.bMinusA.map((x) => [x, '(whole account)', 'missing', 'present', '', 'Only in post-change (B − A)', ''])];
   doc.setFontSize(9); doc.setTextColor(100, 116, 139); doc.text(`Values not as expected and accounts in only one file (${fmt(bad.length + extra.length)}). The Excel and CSV exports list every changed value.`, 36, 62); doc.setTextColor(...ink);
   const body = [...bad, ...extra].slice(0, 800); if (body.length) auto(doc, { ...opts, startY: 72, head: [CH_HEAD], body, styles: { ...opts.styles, fontSize: 7.5 }, columnStyles: { 6: { cellWidth: 260 } } }); else doc.text('None. Every changed value is what the test cases expect.', 36, 86);
-  // 6 Governance
-  section(6, 'Governance and sign-off'); auto(doc, { ...opts, startY: 60, head: [['Item', 'Detail']], body: g.details.map(([k, v]) => [k, v || 'To be filled in']), columnStyles: { 0: { cellWidth: 180, fontStyle: 'bold' } } });
+  // 7 Governance
+  section(7, 'Governance and sign-off'); auto(doc, { ...opts, startY: 60, head: [['Item', 'Detail']], body: g.details.map(([k, v]) => [k, v || 'To be filled in']), columnStyles: { 0: { cellWidth: 180, fontStyle: 'bold' } } });
   auto(doc, { ...opts, startY: (doc as any).lastAutoTable.finalY + 18, head: [['#', 'Checklist item', 'Evidence', 'Status', 'Owner', 'Due by', 'Comments']], body: g.checklist.map(([i, e, st, o], k) => [String(k + 1), i, e, st, o, st === 'Pending' ? dmy(g.due) : '', '']),
     didParseCell: (d: any) => { if (d.section === 'body' && d.column.index === 3) { const m: Record<string, [number, number, number]> = { Done: [220, 252, 231], Pending: [254, 243, 199], 'Not needed': [241, 245, 249] }; d.cell.styles.fillColor = m[d.cell.raw] || [255, 255, 255]; d.cell.styles.fontStyle = 'bold'; } } });
   const pages = doc.getNumberOfPages(); for (let i = 1; i <= pages; i++) { doc.setPage(i); doc.setFontSize(7.5); doc.setTextColor(148, 163, 184); doc.text(`${p.cr} UAT review pack · BA Tester Assist · files never stored`, 36, H - 16); doc.text(`Page ${i} of ${pages}`, W - 36, H - 16, { align: 'right' }); }
@@ -226,7 +259,7 @@ export async function exportDocx(p: Pack) {
       footers: { default: new d.Footer({ children: [new d.Paragraph({ alignment: d.AlignmentType.CENTER, children: [new d.TextRun({ text: `${p.cr} UAT review pack · BA Tester Assist · files never stored · page `, size: 15, color: MUTED }), new d.TextRun({ children: [d.PageNumber.CURRENT], size: 15, color: MUTED })] })] }) },
       children: [
         new d.Paragraph({ children: [new d.TextRun({ text: 'UAT review pack', bold: true, size: 44, color: BRAND })] }),
-        P(`${p.cr} ${p.title}`.trim(), { bold: true, size: 26 }), P(`Prepared ${stamp()} IST${p.user ? ' by ' + p.user : ''}`, { color: MUTED, size: 18 }),
+        P(`${p.cr} ${p.title}`.trim(), { bold: true, size: 26 }), P(`Prepared ${stamp()} IST${p.user ? ' by ' + p.user : ''}`, { color: MUTED, size: 18 }), P(basis(p), { size: 18, bold: true }),
         new d.Paragraph({ shading: { type: d.ShadingType.CLEAR, color: 'auto', fill: fit ? GOOD : BAD }, spacing: { before: 120, after: 200 }, children: [new d.TextRun({ text: `${fit ? 'Fit for go-live' : 'Not fit for go-live yet'}  ·  ${pass} of ${r.tc.length} test cases pass  ·  ${fmt(r.accountsNotAsExpected)} accounts not as expected`, bold: true, size: 24, color: fit ? GOOD_INK : BAD_INK })] }),
         new d.Paragraph({ heading: d.HeadingLevel.HEADING_2, children: [new d.TextRun('Index')] }),
         table(['#', 'Section', 'What it shows'], TABS.map(([t, x], i) => [String(i + 1), t, x]), [700, 2600, 11100], (c) => (c === 1 ? { bold: true, color: BRAND } : {})),
@@ -234,9 +267,10 @@ export async function exportDocx(p: Pack) {
         ...(hl.length ? hl : ['The HLD text is not available for this run.']).map((x) => (isHeading(x) ? new d.Paragraph({ heading: d.HeadingLevel.HEADING_2, children: [new d.TextRun(x)] }) : P(x))),
         H1('3. Test cases and results'), table(TC_HEAD.slice(0, 8), tcRows(p).map((rw) => rw.slice(0, 8).map(String)), [1100, 3000, 1700, 2600, 2300, 1100, 900, 1700], (c, v) => (c === 7 ? { fill: v === 'Pass' ? GOOD : BAD, bold: true, color: v === 'Pass' ? GOOD_INK : BAD_INK } : {})),
         H1('4. Summary'), table(['Measure', 'Value'], summaryLines(p), [5000, 9400], (c) => (c === 0 ? { bold: true } : {})),
-        H1('5. Detailed analysis'), P(`Values not as expected and accounts in only one file (${fmt(bad.length)}). The Excel and CSV exports list every changed value.`, { color: MUTED, size: 18 }),
+        H1('5. Reconciliation'), ...reconBlocks(p).flatMap((blk) => [new d.Paragraph({ heading: d.HeadingLevel.HEADING_2, children: [new d.TextRun(blk.title)] }), table(RECON_HEAD, blk.rows, [5600, 3000, 3000, 2800], (c, v) => (v.startsWith('✓') ? { fill: GOOD, bold: true, color: GOOD_INK } : v.startsWith('✗') ? { fill: BAD, bold: true, color: BAD_INK } : c === 0 ? { bold: true } : c === 3 && col4(v) ? { bold: true, color: BAD_INK } : {}))]),
+        H1('6. Detailed analysis'), P(`Values not as expected and accounts in only one file (${fmt(bad.length)}). The Excel and CSV exports list every changed value.`, { color: MUTED, size: 18 }),
         ...(bad.length ? [table(CH_HEAD, bad.slice(0, 400), [1700, 1900, 1500, 1500, 1200, 1900, 4700], (c) => (c === 5 ? { fill: BAD, bold: true, color: BAD_INK } : {}))] : [P('None. Every changed value is what the test cases expect.')]),
-        H1('6. Governance and sign-off'), table(['Item', 'Detail'], g.details.map(([k, v]) => [k, v || 'To be filled in']), [4200, 10200], (c, v) => (c === 0 ? { bold: true } : v === 'To be filled in' ? { fill: 'FFFBEB', color: MUTED } : {})),
+        H1('7. Governance and sign-off'), table(['Item', 'Detail'], g.details.map(([k, v]) => [k, v || 'To be filled in']), [4200, 10200], (c, v) => (c === 0 ? { bold: true } : v === 'To be filled in' ? { fill: 'FFFBEB', color: MUTED } : {})),
         new d.Paragraph({ heading: d.HeadingLevel.HEADING_2, children: [new d.TextRun('Sign-off checklist')] }),
         table(['#', 'Checklist item', 'Evidence', 'Status', 'Owner', 'Due by', 'Comments'], g.checklist.map(([i, e, st, o], k) => [String(k + 1), i, e, st, o, st === 'Pending' ? dmy(g.due) : '', '']), [600, 4300, 2900, 1400, 1900, 1500, 1800], (c, v) => (c === 3 ? { fill: v === 'Done' ? GOOD : v === 'Pending' ? 'FEF3C7' : GREY, bold: true } : {})),
       ] }] });

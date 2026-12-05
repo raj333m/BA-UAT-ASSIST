@@ -14,4 +14,7 @@ export type CompareResult = {
   valuesChanged: number; tc: TcResult[]; changes: Change[]; changesTruncated: boolean;
   counts: { e: number; u: number; n: number }; byField: Record<string, number>; verdict: 'fit' | 'not_fit';
   accountsNotAsExpected: number; fileDate: string | null; ms: number; layout: string; key: string;
+  recon?: Recon;
 };
+/** Pre vs post reconciliation: account counts by status and product, and balance totals. */
+export type Recon = { dims: { field: string; label: string; rows: [string, number, number][] }[]; sums: [string, number, number][] };

@@ -103,7 +103,7 @@ export default function Home(s: Shared) {
         {SCENES.map((svg, i) => <div key={i} style={{ position: 'absolute', inset: 0, opacity: st.scene === i ? 1 : 0, transition: 'opacity .6s' }} dangerouslySetInnerHTML={{ __html: svg }} />)}
       </section>
       <section className="kpis rise">
-        {[['📝', 'Test cases drafted from your HLD'], ['🔍', 'BAU vs post-change compared'], ['📊', 'Summary dashboard'], ['🧾', 'Detailed A − B, B − A and why']].map(([i, t]) => <div key={t} className="kpi"><b>{i}</b><span>{t}</span></div>)}
+        {[['📝', 'Test cases drafted from your HLD'], ['🔍', 'BAU vs post-change compared'], ['📊', 'Summary dashboard'], ['🧾', 'Detailed Analysis']].map(([i, t]) => <div key={t} className="kpi"><b>{i}</b><span>{t}</span></div>)}
       </section>
       <div className="rise" style={{ display: 'flex', justifyContent: 'center', padding: '6px 0 4px' }}>
         <button type="button" className="card acbox" onClick={() => setSecurity(true)} style={{ textAlign: 'left', maxWidth: 620, width: '100%', margin: '0 auto', cursor: 'pointer' }}><span className="tide" aria-hidden="true"><i /><i /></span>

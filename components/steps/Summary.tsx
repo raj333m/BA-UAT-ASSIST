@@ -2,6 +2,7 @@
 import { useEffect } from 'react';
 import type { Shared } from '../App';
 import Exports, { EXPORTS, pack } from './Exports';
+import Recon from './Recon';
 const fmt = (n: number) => n.toLocaleString('en-IN');
 export default function Summary(s: Shared) {
   const r = s.result!; const tests = (s.draft?.tests || []).filter((t) => t.approved !== false);
@@ -29,7 +30,7 @@ export default function Summary(s: Shared) {
   return (
     <>
       <div className="row spread rise" style={{ alignItems: 'flex-end' }}>
-        <div><span className="eyebrow">Step 4 of 6 · {s.draft?.cr}</span><h1 className="h1">Summary</h1><p className="sub">BAU file (A) vs post-change file (B) · {fmt(r.recordsA)} accounts · compared in {(r.ms / 1000).toFixed(1)} s</p></div>
+        <div><span className="eyebrow">Step 4 of 6 · {s.draft?.cr}</span><h1 className="h1">Summary</h1><p className="sub">BAU file (A) vs post-change file (B) · {fmt(r.recordsA)} accounts · compared in {(r.ms / 1000).toFixed(1)} s</p><p className="note basis">📎 Based only on: {s.hld?.name ? <b>{s.hld.name}</b> : 'test cases you entered'} · pre-change <b>{s.files.a?.name}</b> · post-change <b>{s.files.b?.name}</b> · checked against the 2007 specification layout.</p></div>
         <Exports {...s} />
       </div>
       <section className="card rise row" style={{ borderLeft: '8px solid ' + (fit ? 'var(--good)' : 'var(--bad)'), gap: 20 }}>
@@ -41,6 +42,7 @@ export default function Summary(s: Shared) {
       <section className="kpis k3 rise">
         {[[fmt(r.recordsA), 'BAU records (A)', 'var(--accent)'], [fmt(r.recordsB), 'post-change records (B)', 'var(--accent2)'], [fmt(r.valuesChanged), 'values changed', 'var(--accent)'], [fmt(r.counts.e), 'as expected', 'var(--good)'], [fmt(r.counts.u), 'not as expected', 'var(--bad)'], [fmt(r.aMinusB.length) + ' / ' + fmt(r.bMinusA.length), 'A − B / B − A', '#64748B']].map(([v, k, c]) => <div key={k} className="kpi" style={{ borderTopColor: c }}><b>{v}</b><span>{k}</span></div>)}
       </section>
+      <Recon r={r} />
       <section className="card rise" style={{ display: 'grid', gap: 12 }}>
         <b style={{ fontSize: 18 }}>Test cases</b>
         {r.tc.map((t) => { const tc = tests.find((x) => x.id === t.id); const pct = t.checked ? Math.round(((t.checked - t.failed) / t.checked) * 1000) / 10 : 100; return (

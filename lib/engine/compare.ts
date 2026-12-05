@@ -34,19 +34,30 @@ export class Comparer {
   meta: { a: { rows: number; trailer_count: number | null; header_date: string | null }; b: { rows: number; trailer_count: number | null; header_date: string | null } } = { a: { rows: 0, trailer_count: null, header_date: null }, b: { rows: 0, trailer_count: null, header_date: null } };
 
   private L: Layout;
+  // reconciliation tallies: counts by status and product, balance totals (in pence, to avoid rounding drift)
+  private dimIdx: [string, string, number][] = []; private sumIdx: [string, number][] = [];
+  private tally: Record<string, Record<string, [number, number]>> = {}; private sums: Record<string, [number, number]> = {};
+  private count(row: string[], side: 0 | 1) {
+    for (const [f, , i] of this.dimIdx) { const v = row[i] === '' || row[i] == null ? '(blank)' : row[i]; const t = (this.tally[f] ||= {}); (t[v] ||= [0, 0])[side]++; }
+    for (const [f, i] of this.sumIdx) { const n = Number(row[i]); if (Number.isFinite(n)) (this.sums[f] ||= [0, 0])[side] += Math.round(n * 100); }
+  }
   constructor(tests: TestCase[], layout: Layout = UAT15) {
     this.L = layout;
+    const dims: [string, string][] = layout.id === 'uat15' ? [['ACCT_STAT', 'Accounts by status'], ['PRODUCT', 'Accounts by product']] : [['account_status', 'Accounts by status'], ['account_type', 'Accounts by account type']];
+    this.dimIdx = dims.filter(([f]) => f in layout.index).map(([f, l]) => [f, l, layout.index[f]]);
+    const sums = layout.id === 'uat15' ? ['CURR_BAL', 'ORIG_DFLT_BAL'] : ['current_balance', 'original_default_balance'];
+    this.sumIdx = sums.filter((f) => f in layout.index).map((f) => [f, layout.index[f]]);
     const c = compileTests(tests.filter((t) => t.approved !== false), layout);
     if (c.errors.length) throw new RuleError(c.errors.join('\n'));
     this.tests = c.tests;
   }
   setFileDate(d: string | null) { this.fileDate = dateNum(d) ?? 0; }
-  addA(row: string[]) { this.A.set(row[this.L.keyIndex], row); this.meta.a.rows++; }
+  addA(row: string[]) { this.A.set(row[this.L.keyIndex], row); this.meta.a.rows++; this.count(row, 0); }
 
   private fail(t: Compiled, acc: string) { t.failed++; if (t.failing.length < MAX_FAILING) t.failing.push(acc); t.failSet.add(acc); }
 
   addB(b: string[]) {
-    this.meta.b.rows++;
+    this.meta.b.rows++; this.count(b, 1);
     const acc = b[this.L.keyIndex]; const a = this.A.get(acc);
     if (!a) {
       this.bMinusA.push(acc);
@@ -107,6 +118,10 @@ export class Comparer {
       recordsA: this.meta.a.rows, recordsB: this.meta.b.rows, both: this.both, aMinusB, bMinusA: this.bMinusA,
       valuesChanged: this.valuesChanged, tc, changes: this.changes, changesTruncated: this.truncated, counts: this.counts, byField: this.byField,
       verdict: tc.every((t) => t.pass) ? 'fit' : 'not_fit', accountsNotAsExpected: bad.size, fileDate: this.meta.a.header_date, ms: Date.now() - this.t0, layout: this.L.id, key: this.L.key,
+      recon: {
+        dims: this.dimIdx.map(([f, label]) => ({ field: f, label, rows: Object.entries(this.tally[f] || {}).sort((x, y) => (isNaN(+x[0]) || isNaN(+y[0]) ? x[0].localeCompare(y[0]) : +x[0] - +y[0])).map(([v, [a, b]]) => [v, a, b] as [string, number, number]) })),
+        sums: this.sumIdx.map(([f]) => [f, (this.sums[f]?.[0] ?? 0) / 100, (this.sums[f]?.[1] ?? 0) / 100] as [string, number, number]),
+      },
     };
   }
 }
