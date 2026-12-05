@@ -51,9 +51,12 @@ export function speak(text: string, onEnd?: () => void) {
     if (mine !== token) return; // a newer line has started
     try {
       const v = femaleVoice();
-      if (!v) { onEnd?.(); return; } // no female voice on this device: text only
+      // Android often lists voices without names; its standard English (India) voice is female, so use it rather than stay silent.
+      const android = typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent);
+      if (!v && !android) { onEnd?.(); return; } // no female voice on this device: text only
       const u = new SpeechSynthesisUtterance(text.replace(/[•·]/g, ',').replace(/A − B/g, 'A minus B').replace(/B − A/g, 'B minus A').replace(/TC-0?(\d+)/g, 'T C $1'));
-      u.voice = v; u.lang = v.lang; u.rate = 1.02; u.pitch = 1.08;
+      if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'en-IN';
+      u.rate = 1.02; u.pitch = v ? 1.08 : 1.12;
       u.onend = () => onEnd?.(); u.onerror = () => onEnd?.();
       window.speechSynthesis.speak(u);
     } catch { onEnd?.(); }

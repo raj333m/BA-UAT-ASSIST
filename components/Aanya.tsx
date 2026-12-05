@@ -19,7 +19,7 @@ export default function Aanya({ page, message, next, ask, sugg = [], acts = [], 
   const [reply, setReply] = useState(''); const [you, setYou] = useState('');
   const [listening, setListening] = useState(false); const [interim, setInterim] = useState(''); const [convo, setConvo] = useState(false);
   const [thinking, setThinking] = useState(false); const [ai, setAi] = useState(false); const [answered, setAnswered] = useState(false);
-  const [typed, setTyped] = useState(''); const [hello, setHello] = useState(true); const [askText, setAskText] = useState(''); const [askOpen, setAskOpen] = useState(false); const [heard, setHeard] = useState(false); const askIn = useRef<HTMLInputElement>(null);
+  const [typed, setTyped] = useState(''); const [hello, setHello] = useState(true); const [askText, setAskText] = useState(''); const [askOpen, setAskOpen] = useState(false); const [big, setBig] = useState(false); const [heard, setHeard] = useState(false); const askIn = useRef<HTMLInputElement>(null);
   const hold = useRef(0); const convoRef = useRef(false); const empty = useRef(0); const interacted = useRef(false);
   const actsRef = useRef(acts); actsRef.current = acts; const ctxRef = useRef(context); ctxRef.current = context;
   const quietRef = useRef(quiet); quietRef.current = quiet; const voiceRef = useRef(voice); voiceRef.current = voice;
@@ -130,9 +130,16 @@ export default function Aanya({ page, message, next, ask, sugg = [], acts = [], 
   const toggleVoice = () => { interacted.current = true; setHeard(true); const v = !voice; setVoice(v); voiceRef.current = v; lsSet('bauat.voice', v ? '1' : '0'); if (!v) hush(); else sayRef.current(shownRef.current); };
   const talkingNow = !quiet && typed.length < shown.length;
 
+  useEffect(() => { if (typeof window !== 'undefined' && window.innerWidth < 1100) setBig(true); }, [page]);
+  useEffect(() => {
+    if (!big) return; let y0 = window.scrollY;
+    const on = () => { if (window.innerWidth >= 1100) return; if (window.scrollY - y0 > 60) setBig(false); else if (window.scrollY < y0) y0 = window.scrollY; };
+    window.addEventListener('scroll', on, { passive: true }); return () => window.removeEventListener('scroll', on);
+  }, [big]);
   return (
-    <aside className="aanya" aria-label="Aanya, your assistant">
+    <aside className={'aanya' + (big ? ' big' : '')} aria-label="Aanya, your assistant">
       <style>{AANYA_CSS + CSS}</style>
+      <button type="button" className="aa-expand" onClick={() => setBig((b) => !b)} aria-expanded={big} aria-label={big ? 'Minimise Aanya' : 'Show Aanya'}>{big ? '▾ Minimise' : '▴'}</button>
       <div className="aa-bubble" role="status" aria-live="polite">
         {you && <span className="aa-you">🗣 “{you}”</span>}
         <span className="aa-msg">{quiet ? 'Paused. Tap me to resume.' : typed}{thinking && <span className="aa-dots">…</span>}</span>
@@ -186,6 +193,7 @@ const CSS = `
 .aa-hear{display:flex;align-items:center;gap:6px;font-size:12.5px;font-style:italic;color:var(--deep)}
 .aa-wave{display:inline-block;width:3px;height:10px;border-radius:2px;background:var(--accent);animation:wave .7s ease-in-out infinite}
 .aa-dots{animation:blink 1s step-end infinite}
+.aa-expand{display:none}
 .aa-tap{align-self:flex-start;font-size:12px;font-weight:800;color:var(--deep);background:var(--soft);border-radius:999px;padding:4px 10px;animation:halo 1.8s ease-in-out infinite}
 
 .aa-ask{display:flex;gap:6px;margin-top:2px;position:sticky;bottom:-4px;background:#fff;padding:4px 0 2px}.aa-ask input{flex:1;min-width:0;border:1px solid var(--line);border-radius:999px;padding:8px 12px;font-size:13px;background:var(--soft2,#FFF7ED);color:var(--ink)}.aa-ask input:focus{outline:2px solid var(--accent);outline-offset:1px}.aa-qs{display:flex;flex-wrap:wrap;gap:5px}.aa-qs button{border:1px solid var(--line);background:#fff;color:var(--brown);border-radius:999px;padding:4px 10px;font-size:11.5px;font-weight:600}
@@ -231,4 +239,21 @@ const CSS = `
 .aa-side.l button{border-radius:16px 16px 4px 16px}.aa-side.r button{border-radius:16px 16px 16px 4px;color:var(--deep)}
 .aa-side button:hover{animation-play-state:paused;transform:scale(1.05);box-shadow:0 10px 22px rgba(234,88,12,.22);border-color:var(--accent)}
 @keyframes aaBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+@media (max-width:1099px){
+.aa-expand{display:inline-flex;order:4;flex:none;align-items:center;justify-content:center;border:1px solid var(--line);background:#fff;color:var(--deep);border-radius:999px;width:34px;height:34px;font-size:15px;font-weight:800}
+.aanya.big{flex-direction:column;align-items:stretch;gap:6px;padding:12px 12px 10px;max-height:calc(100vh - 76px);overflow-y:auto;background:linear-gradient(180deg,#fff 0%,var(--soft) 100%)}
+.aanya.big .aa-expand{position:absolute;top:8px;right:10px;width:auto;height:28px;padding:0 10px;font-size:12px;z-index:2}
+.aanya.big .aa-bubble{order:0;max-height:168px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:10px 12px;margin-top:26px}
+.aanya.big .aa-msg{font-size:14px}
+.aanya.big .aa-figure{width:100%;display:grid;grid-template-columns:minmax(0,1fr) 92px minmax(0,1fr);align-items:center;column-gap:6px;row-gap:8px}
+.aanya.big .aa-side{display:flex!important;flex-direction:column;gap:6px}
+.aanya.big .aa-side.l{grid-column:1;grid-row:1;align-items:flex-end}.aanya.big .aa-side.r{grid-column:3;grid-row:1;align-items:flex-start}
+.aanya.big .aa-side button{max-width:124px;font-size:11.5px;padding:6px 9px}
+.aanya.big .aa-btn{grid-column:2;grid-row:1;order:0;width:92px;height:auto;overflow:visible;background:transparent;border-radius:0}
+.aanya.big .aa-btn svg{width:92px!important;height:176px!important;margin:0}
+.aanya.big .aa-controls{grid-column:1 / -1;grid-row:2;order:0;width:auto;justify-self:center;align-items:center}
+.aanya.big .aa-answers{display:none}
+.aanya.big .aa-talk,.aanya.big .aa-voice{font-size:13px;width:auto;height:auto;padding:8px 16px}
+.aanya.big .aa-talk::before,.aanya.big .aa-voice::before{content:none}
+}
 `;
