@@ -127,7 +127,6 @@ export default function Aanya({ page, message, next, ask, sugg = [], acts = [], 
   const askByVoice = () => { interacted.current = true; setHeard(true); if (listening) { stopListening(); setListening(false); return; } convoRef.current = false; setConvo(false); hush(); listen(); };
   const toggleQuiet = () => { interacted.current = true; setHeard(true); const q = !quiet; setQuiet(q); lsSet('bauat.quiet', q ? '1' : '0'); if (q) { hush(); stopListening(); convoRef.current = false; setConvo(false); } else sayRef.current(shown); };
   const toggleVoice = () => { interacted.current = true; setHeard(true); const v = !voice; setVoice(v); voiceRef.current = v; lsSet('bauat.voice', v ? '1' : '0'); if (!v) hush(); else sayRef.current(shownRef.current); };
-  const chips = pending ? ask!.opts.map((o) => o.label) : sugg.slice(0, 3);
   const talkingNow = !quiet && typed.length < shown.length;
 
   return (
@@ -138,6 +137,7 @@ export default function Aanya({ page, message, next, ask, sugg = [], acts = [], 
         <span className="aa-msg">{quiet ? 'Paused. Tap me to resume.' : typed}{thinking && <span className="aa-dots">…</span>}</span>
         {listening && <span className="aa-hear"><i className="aa-wave" />{interim ? '“' + interim + '…”' : 'I am listening…'}</span>}
         {!reply && !pending && next && !quiet && <span className="aa-next">{next}</span>}
+        {!quiet && pending && <div className="aa-answers">{ask!.opts.map((o) => <button key={o.label} type="button" onClick={() => { interacted.current = true; hush(); hear(o.label); }}>{o.label}</button>)}</div>}
         {!heard && voice && !quiet && <span className="aa-tap">🔊 Tap anywhere on the page to hear me</span>}
         {askOpen && <>
           <form className="aa-ask" onSubmit={(e) => { e.preventDefault(); const v = askText.trim(); if (!v) return; setAskText(''); hush(); hear(v); }}>
@@ -149,8 +149,11 @@ export default function Aanya({ page, message, next, ask, sugg = [], acts = [], 
         </>}
       </div>
       <div className="aa-figure">
-        {!quiet && !pending && sugg.length > 0 && <div className="aa-side l"><span className="aa-head">Try</span>{sugg.filter((c) => !c.trim().endsWith('?')).slice(0, 3).map((c, i) => <button key={c} type="button" style={{ animationDelay: i * 0.7 + 's' }} onClick={() => hear(c)}>{c}</button>)}</div>}
-        {!quiet && !pending && <div className="aa-side r"><span className="aa-head">Ask me</span>{QUESTIONS.slice(0, 3).map((q, i) => <button key={q} type="button" style={{ animationDelay: 0.35 + i * 0.7 + 's' }} onClick={() => { interacted.current = true; setHeard(true); hush(); hear(q); }}>{q}</button>)}</div>}
+        {/* same layout on every page: actions or answers on the left, quick questions on the right */}
+        <div className="aa-side l">{!quiet && (pending
+          ? <><span className="aa-head">Your answer</span>{ask!.opts.map((o, k) => <button key={o.label} type="button" className="ans" style={{ animationDelay: k * 0.5 + 's' }} onClick={() => { interacted.current = true; hush(); hear(o.label); }}>{o.label}</button>)}</>
+          : sugg.filter((c) => !c.trim().endsWith('?')).length > 0 && <><span className="aa-head">Try</span>{sugg.filter((c) => !c.trim().endsWith('?')).slice(0, 3).map((c, k) => <button key={c} type="button" style={{ animationDelay: k * 0.7 + 's' }} onClick={() => hear(c)}>{c}</button>)}</>)}</div>
+        {!quiet && <div className="aa-side r"><span className="aa-head">Ask me</span>{QUESTIONS.slice(0, 3).map((q, i) => <button key={q} type="button" style={{ animationDelay: 0.35 + i * 0.7 + 's' }} onClick={() => { interacted.current = true; setHeard(true); hush(); hear(q); }}>{q}</button>)}</div>}
         <button type="button" onClick={toggleQuiet} className={'aa-btn ' + (hello || pose === 'namaste' ? 'namaste' : 'idle') + (talkingNow ? ' talking' : '')} aria-label={quiet ? 'Resume Aanya' : 'Pause Aanya'} title={quiet ? 'Tap to resume' : 'Tap me to pause'} dangerouslySetInnerHTML={{ __html: AANYA_SVG }} />
         <div className="aa-controls">
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
@@ -158,7 +161,6 @@ export default function Aanya({ page, message, next, ask, sugg = [], acts = [], 
             <button type="button" className={'aa-voice' + (voice ? '' : ' off')} data-i={voice ? '🔊' : '🔇'} onClick={toggleVoice} aria-pressed={!voice} aria-label={voice ? 'Mute Aanya' : 'Unmute Aanya'}>{voice ? '🔊 Mute' : '🔇 Unmute'}</button>
           </div>
           <span className="aa-hint">{quiet ? 'Tap me to resume' : voice ? 'Tap me to pause' : 'Voice is off · text only'}{ai ? ' · AI on' : ''}</span>
-          {!quiet && pending && chips.length > 0 && (<div className="aa-sugg"><span className="aa-head">{pending ? 'Say or tap your answer' : 'Try saying'}</span>{chips.map((c) => <button key={c} type="button" onClick={() => hear(c)}>“{c}”</button>)}</div>)}
         </div>
       </div>
     </aside>
@@ -212,6 +214,9 @@ const CSS = `
 }
 .aa-side{display:flex;flex-direction:column;gap:8px}
 .aa-side .aa-head{font-size:10px}
+.aa-side button.ans{background:var(--accent);color:#fff;border-color:var(--accent)}
+.aa-answers{display:none;flex-wrap:wrap;gap:6px}.aa-answers button{border:0;background:var(--accent);color:#fff;border-radius:999px;padding:6px 12px;font-size:12.5px;font-weight:700}
+@media (max-width:1099px){.aa-answers{display:flex}}
 .aa-side button{max-width:124px;border:1px solid var(--line);background:#fff;color:var(--brown);border-radius:16px;padding:7px 10px;font-size:12px;font-weight:700;line-height:1.25;text-align:left;box-shadow:0 6px 16px rgba(124,45,18,.12);animation:aaBob 3.6s ease-in-out infinite;transition:transform .15s,box-shadow .15s}
 .aa-side.l button{border-radius:16px 16px 4px 16px}.aa-side.r button{border-radius:16px 16px 16px 4px;color:var(--deep)}
 .aa-side button:hover{animation-play-state:paused;transform:scale(1.05);box-shadow:0 10px 22px rgba(234,88,12,.22);border-color:var(--accent)}
