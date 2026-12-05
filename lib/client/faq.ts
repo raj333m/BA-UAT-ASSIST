@@ -5,7 +5,7 @@ type Entry = { k: string[]; a: string };
 const KB: Entry[] = [
   // About the app
   { k: ['what app', 'what is this', 'what does app', 'what do you do', 'what can you do', 'purpose', 'about app', 'explain app', 'tell me about', 'overview', 'ba tester assist', 'how work', 'how does it work'],
-    a: 'BA Tester Assist does your UAT checking for a regulatory reporting change. You give me three things: the High-Level Design, the BAU file and the post-change file. I give you three things back: test cases drafted from the HLD, a summary dashboard with a go-live verdict, and a detailed A versus B analysis that explains every changed value. Usually in about 10 minutes.' },
+    a: 'BA Tester Assist does your UAT checking for a regulatory reporting change. You give me three things: your High-Level Design document, your pre-change file and your post-change file, in the format laid down in the app. I give you three things back: test cases drafted from the HLD, a summary dashboard with a go-live verdict, and a detailed A versus B analysis that explains every changed value. Usually in about 10 minutes.' },
   { k: ['problem', 'why need', 'why use', 'benefit', 'value', 'save time', 'manual', 'pain'],
     a: 'Normally a BA spends days on UAT: writing test cases from the design document, comparing the BAU and post-change files row by row in Excel, then building dashboards for sign-off. I do all three in minutes, check every single record instead of a sample, and explain each difference in plain English.' },
   { k: ['steps', 'process', 'flow', 'journey', 'stages', 'how start', 'get started', 'begin', 'first step'],

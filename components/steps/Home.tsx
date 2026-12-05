@@ -12,7 +12,7 @@ const STORY = [
   { line: 'Still busy writing UAT test cases?', scene: 0, say: () => 'Let me ask you something. How many hours do you spend writing test cases from a design document?' },
   { line: 'Comparing BAU vs post-change by hand?', scene: 1, say: () => 'And then comparing the BAU file with the post-change file, row by row?' },
   { line: 'Building dashboards at midnight? 😩', scene: 2, say: () => 'And building the dashboards and the detailed analysis for sign-off?' },
-  { line: 'Not anymore. Aanya does it in minutes.', scene: 3, say: () => 'Not anymore. Give me your High-Level Design and the two files. I draft the test cases, compare every record and explain every difference, in about 10 minutes.' },
+  { line: 'Not anymore. Aanya does it in minutes.', scene: 3, say: () => 'Not anymore. Just give me your High-Level Design document, your pre-change file and your post-change file, in the format laid down in the app. I draft the test cases, compare every record and explain every difference, in about 10 minutes.' },
   { line: 'Your next step: Register free', scene: 3, say: () => 'So, what should you do next? Tap Register free. It takes 30 seconds: just your name, email and WhatsApp number. Then upload your HLD and I will walk you through every step. And remember, your files are never stored. If you have a question, tap Ask me.' },
 ];
 const SECURITY = 'Your data is safe with me. Your files are read only inside your own browser. They are never sent to our servers, never saved, and never used to train any AI. You download the results yourself. We keep only your registration details and feedback.';
