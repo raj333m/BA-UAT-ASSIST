@@ -30,7 +30,7 @@ const FUNCS: Record<string, (...a: unknown[]) => unknown> = {
   isMonthEnd: (x) => isMonthEnd(dateNum(x)),
   monthEnd: (x) => monthEnd(dateNum(x)),
   blankOrZero: (x) => str(x).trim() === '' || (isNumLike(x) && toNum(x) === 0),
-  sameDate: (x, y) => dateNum(x) !== null && dateNum(x) === dateNum(y),
+  sameDate: (x, y) => { const d = (v: unknown) => (typeof v === 'number' && v > 18000000 && v < 30000000 ? v : dateNum(v as never)); return d(x) !== null && d(x) === d(y); },
   blank: (x) => str(x).trim() === '',
   upper: (x) => str(x).toUpperCase(),
   lower: (x) => str(x).toLowerCase(),
